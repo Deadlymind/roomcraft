@@ -131,18 +131,31 @@ export function turn(item: Item, room: Plan) {
     next = { ...item, angle: (item.angle + 90) % 360 },
     size = footprint(next);
   if (size.w > room.w || size.d > room.d) return item;
+  // Pair opposite half-centimetre roundings so four turns don't drift.
+  const round = next.angle % 180 ? Math.ceil : Math.floor;
   return fit(
     {
       ...next,
-      x: Math.round(item.x + (before.w - size.w) / 2),
-      y: Math.round(item.y + (before.d - size.d) / 2),
+      x: round(item.x + (before.w - size.w) / 2),
+      y: round(item.y + (before.d - size.d) / 2),
     },
     room,
   );
 }
 export function place(room: Plan, kind: Name, copy?: Item) {
-  const id = Math.max(...room.items.map((i) => i.id), 0) + 1;
-  const candidate = fit(copy ? { ...copy, id } : piece(kind, id, 0, 0), room);
+  const taken = new Set(room.items.map((i) => i.id));
+  let id = Math.max(...taken, 0) + 1;
+  if (id > 999999) {
+    id = 1;
+    while (taken.has(id)) id++;
+  }
+  const original = copy ? { ...copy, id } : piece(kind, id, 0, 0);
+  const rotate =
+    !copy &&
+    (original.w > room.w || original.d > room.d) &&
+    original.d <= room.w &&
+    original.w <= room.d;
+  const candidate = fit(rotate ? { ...original, angle: 90 } : original, room);
   const { w, d } = footprint(candidate);
   const midX = copy ? copy.x : (room.w - w) / 2,
     midY = copy ? copy.y : (room.d - d) / 2;
@@ -151,8 +164,21 @@ export function place(room: Plan, kind: Name, copy?: Item) {
       { ...candidate, x: Math.round(midX), y: Math.round(midY) },
       room,
     );
-  for (let y = 0; y <= room.d - d; y += 10)
-    for (let x = 0; x <= room.w - w; x += 10) {
+  // The closest free position lies at the target, a wall or a piece edge.
+  const xs = new Set([0, room.w - w, pick.x]);
+  const ys = new Set([0, room.d - d, pick.y]);
+  for (const i of room.items) {
+    if (i.kind === "Rug" && !copy) continue;
+    const f = footprint(i);
+    if (i.x >= w) xs.add(i.x - w);
+    if (i.x + f.w <= room.w - w) xs.add(i.x + f.w);
+    if (i.y >= d) ys.add(i.y - d);
+    if (i.y + f.d <= room.d - d) ys.add(i.y + f.d);
+  }
+  for (const y of ys)
+    for (const x of xs) {
+      if (copy && x === copy.x && y === copy.y && (w < room.w || d < room.d))
+        continue;
       const temp = { ...candidate, x, y },
         dist = (x - midX) ** 2 + (y - midY) ** 2;
       if (dist < best && !room.items.some((i) => overlaps(i, temp))) {
@@ -165,7 +191,8 @@ export function place(room: Plan, kind: Name, copy?: Item) {
 const color = (val: unknown) =>
   typeof val === "string" && /^#[\da-f]{6}$/i.test(val);
 export function readRoom(raw: string): Plan {
-  const r: Plan = JSON.parse(raw);
+  if (raw.length > 200000) throw Error();
+  const r: Plan = JSON.parse(raw.replace(/^\uFEFF/, ""));
   const valid = (n: number, a: number, b: number) =>
     Number.isInteger(n) && n >= a && n <= b;
   if (
@@ -196,5 +223,22 @@ export function readRoom(raw: string): Plan {
       throw Error();
     ids.add(i.id);
   }
-  return r;
+  // Only keep fields the editor understands, including on subsequent exports.
+  return {
+    w: r.w,
+    d: r.d,
+    floor: r.floor,
+    wall: r.wall,
+    items: r.items.map(({ id, kind, x, y, w, d, h, angle, color }) => ({
+      id,
+      kind,
+      x,
+      y,
+      w,
+      d,
+      h,
+      angle,
+      color,
+    })),
+  };
 }

@@ -167,13 +167,11 @@ export function Diorama({
   deg,
   tilt,
   selected,
-  select,
 }: {
   room: Plan;
   deg: number;
   tilt: number;
   selected: number;
-  select: (id: number) => void;
 }) {
   const angle = (deg * Math.PI) / 180,
     c = Math.cos(angle),
@@ -238,8 +236,13 @@ export function Diorama({
     s * (b.x + b.w / 2) + c * (b.y + b.d / 2) + b.z * 1.4;
   const { w, d, wall, floor } = room,
     h = 145;
+  const furniture = room.items.map((item) => ({ item, parts: blocks(item) }));
+  const tallest = Math.max(
+    h,
+    ...furniture.flatMap(({ parts }) => parts.map((part) => part.z + part.h)),
+  );
   const corners = quad(0, 0, -10, w, d)
-    .concat(quad(0, 0, Math.max(h, ...room.items.map((i) => i.h)), w, d))
+    .concat(quad(0, 0, tallest, w, d))
     .map(xy);
   const xs = corners.map((p) => p[0]),
     ys = corners.map((p) => p[1]),
@@ -258,7 +261,7 @@ export function Diorama({
         " ",
       )}
     >
-      <g onClick={() => select(0)}>
+      <g>
         {draw({ x: 0, y: 0, z: -10, w, d, h: 10, color: floor }, "floor")}
         {Array.from({ length: Math.floor(d / 25) }, (_, i) => (
           <polyline
@@ -280,23 +283,19 @@ export function Diorama({
           "wall-side",
         )}
       </g>
-      {[...room.items]
-        .sort((a, b) => sortItem(a) - sortItem(b))
-        .map((i) => {
+      {furniture
+        .sort((a, b) => sortItem(a.item) - sortItem(b.item))
+        .map(({ item: i, parts }) => {
           const size = footprint(i);
           return (
-            <g
-              key={i.id}
-              onClick={() => select(i.id)}
-              style={{ cursor: "pointer" }}
-            >
+            <g key={i.id} data-piece-id={i.id} style={{ cursor: "pointer" }}>
               <title>{i.kind}</title>
               <polygon
                 points={points(quad(i.x + 3, i.y + 3, 0.2, size.w, size.d))}
                 fill="#221507"
                 opacity=".14"
               />
-              {blocks(i)
+              {parts
                 .sort((a, b) => depth(a) - depth(b))
                 .map((b, k) => draw(b, "block" + k))}
               {selected === i.id && (
