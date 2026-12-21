@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "Boyutu en fazla 200 KB olan bir RoomCraft JSON planı seçin.",
   "Choose a RoomCraft JSON plan with valid dimensions.": "Ölçüleri geçerli olan bir RoomCraft JSON planı seçin.",
   "Choose from": "Toplam",
+  "Choose from {count} piece": "{count} eşya arasından seçin",
+  "Choose from {count} pieces": "{count} eşya arasından seçin",
   "Close": "Kapat",
   "Close guide": "Kılavuzu kapat",
   "Console": "Konsol",
@@ -73,6 +75,7 @@
   "Move right": "Sağa taşı",
   "Move up": "Yukarı taşı",
   "Nightstand": "Komodin",
+  "No pieces in this room": "Oda boş",
   "Office": "Çalışma odası",
   "Open": "Aç",
   "Open editor": "Düzenleyiciyi aç",
@@ -81,6 +84,7 @@
   "Output": "Çıktı",
   "Page not found": "Sayfa bulunamadı",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "Konumunu, boyutunu, rengini ve dönüş açısını ayarlamak için sahnede bir eşya seçin. Bakış açınızı değiştirmek için sahneyi sürükleyin.",
+  "Pieces": "Eşyalar",
   "Plan a room, arrange furniture and view it in 3D.": "Odanızı planlayın, mobilyaları yerleştirin ve sonucu 3B görünümde inceleyin.",
   "Plant": "Bitki",
   "Privacy": "Gizlilik",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "Dosyalarım nerede işlenir?",
   "Width": "Genişlik",
   "Width (cm)": "Genişlik (cm)",
+  "Width × Depth × Height (cm)": "Genişlik × derinlik × yükseklik (cm)",
   "Your files are processed in this tab.": "Dosyalarınız bu sekmede işlenir.",
   "pieces": "eşya arasından seçin",
-  "pieces overlap. Check the red outlines in the floor plan.": "eşya üst üste geliyor. Kat planında kırmızı çizgiyle işaretlenen eşyaları kontrol edin."
+  "pieces overlap. Check the red outlines in the floor plan.": "eşya üst üste geliyor. Kat planında kırmızı çizgiyle işaretlenen eşyaları kontrol edin.",
+  "{area} m²": "{area} m²",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count} eşya başka bir eşyayla çakışıyor. Kat planındaki kırmızı çerçeveleri kontrol edin.",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count} eşya üst üste geliyor. Kat planındaki kırmızı çerçeveleri kontrol edin.",
+  "{size} cm": "{size} cm"
 }

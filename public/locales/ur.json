@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "JSON فارمیٹ میں 200 KB تک کا RoomCraft نقشہ منتخب کریں۔",
   "Choose a RoomCraft JSON plan with valid dimensions.": "درست پیمائش والا RoomCraft کا نقشہ JSON فارمیٹ میں منتخب کریں۔",
   "Choose from": "کل",
+  "Choose from {count} piece": "{count} چیز میں سے منتخب کریں",
+  "Choose from {count} pieces": "{count} چیزوں میں سے منتخب کریں",
   "Close": "بند کریں",
   "Close guide": "رہنما بند کریں",
   "Console": "نیچی الماری",
@@ -73,6 +75,7 @@
   "Move right": "دائیں لے جائیں",
   "Move up": "اوپر لے جائیں",
   "Nightstand": "سرہانے کی میز",
+  "No pieces in this room": "کمرہ خالی ہے",
   "Office": "دفتر",
   "Open": "کھولیں",
   "Open editor": "ایڈیٹر کھولیں",
@@ -81,6 +84,7 @@
   "Output": "آؤٹ پٹ",
   "Page not found": "صفحہ نہیں ملا",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "کمرے میں کوئی چیز منتخب کر کے اس کی جگہ، سائز، رنگ اور گردش کا زاویہ بدلیں۔ دیکھنے کا زاویہ بدلنے کے لیے منظر کو گھسیٹیں۔",
+  "Pieces": "اشیا کی فہرست",
   "Plan a room, arrange furniture and view it in 3D.": "کمرے کا نقشہ بنائیں، فرنیچر سجائیں اور کمرہ 3D میں دیکھیں۔",
   "Plant": "پودا",
   "Privacy": "رازداری",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "میری فائلوں پر کہاں کام ہوتا ہے؟",
   "Width": "چوڑائی",
   "Width (cm)": "چوڑائی (سینٹی میٹر)",
+  "Width × Depth × Height (cm)": "چوڑائی × گہرائی × اونچائی (سینٹی میٹر)",
   "Your files are processed in this tab.": "آپ کی فائلوں پر اسی ٹیب میں کام ہوتا ہے۔",
   "pieces": "چیزوں میں سے منتخب کریں",
-  "pieces overlap. Check the red outlines in the floor plan.": "چیزیں ایک دوسرے کے اوپر آ رہی ہیں۔ کمرے کے نقشے میں سرخ لکیروں سے نشان زد چیزیں دیکھیں۔"
+  "pieces overlap. Check the red outlines in the floor plan.": "چیزیں ایک دوسرے کے اوپر آ رہی ہیں۔ کمرے کے نقشے میں سرخ لکیروں سے نشان زد چیزیں دیکھیں۔",
+  "{area} m²": "{area} مربع میٹر",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count} چیز دوسری چیز کے اوپر آ رہی ہے۔ کمرے کے نقشے میں سرخ لکیروں سے نشان زد چیزیں دیکھیں۔",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count} چیزیں ایک دوسرے کے اوپر آ رہی ہیں۔ کمرے کے نقشے میں سرخ لکیروں سے نشان زد چیزیں دیکھیں۔",
+  "{size} cm": "{size} سینٹی میٹر"
 }

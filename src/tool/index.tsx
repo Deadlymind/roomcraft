@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
@@ -38,8 +39,12 @@ import {
   names,
   catalog,
 } from "./plan";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Diorama, tint } from "./diorama";
-import { clamp, download, raster, svgImage } from "./util";
+import { exportView } from "./export";
+import { labelFont, labelSize, measurements } from "./labels";
+import { clamp, download } from "./util";
 import "./studio.css";
 
 function NumberBox({
@@ -58,7 +63,7 @@ function NumberBox({
   const [draft, write] = useState<string | null>(null);
   return (
     <label>
-      {title}
+      <span translate="no">{t(title)}</span>
       <input
         className="field"
         type="number"
@@ -85,6 +90,8 @@ function grid(room: Plan) {
 type Snapshot = { room: Plan; id: number };
 const draftKey = "roomcraft.draft.v1";
 export default function RoomCraft() {
+  const lang = useLocale();
+  const units = useMemo(() => measurements(lang), [lang]);
   const [room, set] = useState(() => sample()),
     [id, select] = useState(0),
     [three, view] = useState(true),
@@ -255,9 +262,9 @@ export default function RoomCraft() {
   }
   function rotate() {
     if (!item) return;
-    const t = turn(item, room);
-    if (t === item) notify("This piece is too long to rotate.");
-    else patch(t);
+    const rotated = turn(item, room);
+    if (rotated === item) notify("This piece is too long to rotate.");
+    else patch(rotated);
   }
   function remove() {
     if (!item) return;
@@ -323,85 +330,12 @@ export default function RoomCraft() {
         notify("Choose a RoomCraft JSON plan with valid dimensions.");
     }
   }
-  async function output(format: string) {
+  async function output(format: "png" | "pdf") {
     working(true);
     notify("");
     try {
       const original = stage.current!.querySelector("svg")!;
-      const cloned = original.cloneNode(true) as SVGSVGElement;
-      cloned.querySelectorAll("[data-guide]").forEach((e) => e.remove());
-      const box = original.viewBox.baseVal,
-        w = 2300,
-        h = Math.round((w * box.height) / box.width);
-      const scale = Math.min(1, 3200 / h),
-        c = document.createElement("canvas");
-      c.width = Math.round(w * scale);
-      c.height = Math.round(h * scale);
-      cloned.setAttribute("width", String(c.width));
-      cloned.setAttribute("height", String(c.height));
-      const ctx = c.getContext("2d")!;
-      ctx.fillStyle = "#f4f2ed";
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(
-        await svgImage(new XMLSerializer().serializeToString(cloned)),
-        0,
-        0,
-      );
-      const img = await raster(c);
-      if (format === "png") {
-        download(img, "roomcraft.png");
-        return;
-      }
-      const { PDFDocument } = await import("pdf-lib");
-      const doc = await PDFDocument.create(),
-        plan = await doc.embedPng(await img.arrayBuffer()),
-        page = doc.addPage([842, 595]);
-      const ratio = Math.min(580 / c.width, 510 / c.height),
-        dw = c.width * ratio,
-        dh = c.height * ratio;
-      page.drawText("RoomCraft   /   " + room.w + " x " + room.d + " cm", {
-        x: 24,
-        y: 550,
-        size: 17,
-      });
-      page.drawImage(plan, {
-        x: 24 + (580 - dw) / 2,
-        y: 22 + (510 - dh) / 2,
-        width: dw,
-        height: dh,
-      });
-      for (let j = 0; j < Math.max(1, Math.ceil(room.items.length / 31)); j++) {
-        const p = j ? doc.addPage([842, 595]) : page;
-        p.drawText("Pieces   /   W x D x H in cm", {
-          x: 624,
-          y: 550,
-          size: 12,
-        });
-        room.items
-          .slice(j * 31, j * 31 + 31)
-          .forEach((i, k) =>
-            p.drawText(
-              j * 31 +
-                k +
-                1 +
-                ". " +
-                i.kind +
-                "     " +
-                i.w +
-                " x " +
-                i.d +
-                " x " +
-                i.h,
-              { x: 624, y: 522 - 16 * k, size: 10 },
-            ),
-          );
-      }
-      download(
-        new Blob([new Uint8Array(await doc.save())], {
-          type: "application/pdf",
-        }),
-        "roomcraft.pdf",
-      );
+      await exportView(original, room, units, format);
     } catch {
       notify(
         "Unable to save this view. Try a smaller room or switch to plan view.",
@@ -476,13 +410,13 @@ export default function RoomCraft() {
         </div>
       </div>
       {!draftAvailable && (
-        <p className="message" role="status">
-          Draft storage is unavailable. Save a plan before leaving.
+        <p className="message" role="status" translate="no">
+          {t("Draft storage is unavailable. Save a plan before leaving.")}
         </p>
       )}
       {msg && (
-        <p role="status" className="message">
-          {msg}
+        <p role="status" className="message" translate="no">
+          {t(msg)}
         </p>
       )}
       <div className="deck">
@@ -508,7 +442,9 @@ export default function RoomCraft() {
                 </button>
               </div>
               <div className="tools">
-                <span className="code">{((w * d) / 10000).toFixed(2)} m²</span>
+                <span className="code" translate="no">
+                  {units.area(w, d)}
+                </span>
                 <button
                   type="button"
                   className="tool"
@@ -533,8 +469,9 @@ export default function RoomCraft() {
             </div>
             <section
               className="stage"
+              translate="no"
               tabIndex={0}
-              aria-label={three ? "3D view" : "Floor plan"}
+              aria-label={t(three ? "3D view" : "Floor plan")}
               aria-describedby="room-shortcuts"
               ref={stage}
               onPointerDown={(e) => {
@@ -587,7 +524,8 @@ export default function RoomCraft() {
                 <svg
                   className="scene"
                   role="img"
-                  aria-label="Room plan in centimetres"
+                  aria-label={t("Room plan in centimetres")}
+                  direction={units.direction}
                   viewBox={[-m, -m, w + 2 * m, d + 2 * m].join(" ")}
                   onPointerMove={move}
                   onPointerUp={(e) => finishDrag(e.pointerId)}
@@ -625,20 +563,20 @@ export default function RoomCraft() {
                     }}
                   />
                   <g
-                    fontFamily="Arial,sans-serif"
+                    fontFamily={labelFont}
                     fontSize={font}
                     textAnchor="middle"
                     fill="#35403c"
                   >
                     <text x={w / 2} y={-m * 0.32}>
-                      {w} cm
+                      {units.cm(w)}
                     </text>
                     <text
                       transform={
                         "translate(" + -m * 0.32 + " " + d / 2 + ") rotate(-90)"
                       }
                     >
-                      {d} cm
+                      {units.cm(d)}
                     </text>
                   </g>
                   {[...room.items]
@@ -648,6 +586,8 @@ export default function RoomCraft() {
                     )
                     .map((i) => {
                       const f = footprint(i);
+                      const name = t(i.kind);
+                      const fontSize = labelSize(name, f.w, f.d);
                       return (
                         <g
                           key={i.id}
@@ -675,9 +615,7 @@ export default function RoomCraft() {
                             };
                           }}
                         >
-                          <title>
-                            {i.kind + " " + f.w + " × " + f.d + " cm"}
-                          </title>
+                          <title>{name + " " + units.cm(f.w, f.d)}</title>
                           <rect
                             width={f.w}
                             height={f.d}
@@ -709,21 +647,17 @@ export default function RoomCraft() {
                           <text
                             x={f.w / 2}
                             y={f.d / 2}
-                            fontFamily="Arial"
+                            fontFamily={labelFont}
                             fontWeight="600"
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fontSize={Math.min(
-                              14,
-                              (f.w * 1.43) / i.kind.length,
-                              f.d * 0.27,
-                            )}
+                            fontSize={fontSize}
                             stroke="white"
                             fill="#243531"
-                            strokeWidth="2.4"
+                            strokeWidth={Math.min(2.4, fontSize * 0.24)}
                             paintOrder="stroke"
                           >
-                            {i.kind}
+                            {name}
                           </text>
                           {(i.id === id || collisions.includes(i.id)) && (
                             <rect
@@ -794,29 +728,35 @@ export default function RoomCraft() {
                   </label>
                 </>
               )}
-              {item && (
+              {item && size && (
                 <button
                   type="button"
                   className="subtle"
+                  translate="no"
                   onClick={() => {
                     inspector.current?.focus({ preventScroll: true });
                     inspector.current?.scrollIntoView({ block: "start" });
                   }}
                 >
-                  {item.kind} · {size?.w} × {size?.d} cm ↓
+                  {t(item.kind)} · {units.cm(size.w, size.d)} ↓
                 </button>
               )}
-              <p id="room-shortcuts" className="hint full">
-                {three
-                  ? "Drag or use the arrow keys to orbit. Home resets the view."
-                  : "Arrow keys move 1 cm. Hold Shift for 10 cm. R rotates the selected piece."}
+              <p id="room-shortcuts" className="hint full" translate="no">
+                {t(
+                  three
+                    ? "Drag or use the arrow keys to orbit. Home resets the view."
+                    : "Arrow keys move 1 cm. Hold Shift for 10 cm. R rotates the selected piece.",
+                )}
               </p>
             </div>
           </div>
           {collisions.length > 0 && (
-            <p className="message" role="status">
-              {collisions.length} pieces overlap. Check the red outlines in the
-              floor plan.
+            <p className="message" role="status" translate="no">
+              {plural(
+                collisions.length,
+                "{count} piece overlaps. Check the red outlines in the floor plan.",
+                "{count} pieces overlap. Check the red outlines in the floor plan.",
+              )}
             </p>
           )}
           <div className="card controls">
@@ -830,11 +770,12 @@ export default function RoomCraft() {
                   type="button"
                   key={n}
                   className="btn"
+                  translate="no"
                   onClick={() => add(n)}
-                  aria-label={"Add " + n}
+                  aria-label={t("Add " + n)}
                 >
                   <span style={{ background: catalog[n][3] }} />
-                  {n}
+                  {t(n)}
                   <Plus />
                 </button>
               ))}
@@ -870,7 +811,7 @@ export default function RoomCraft() {
                       commit({ ...room, [k]: e.target.value }, k)
                     }
                   />
-                  {k === "floor" ? "Floor" : "Walls"}
+                  <span translate="no">{t(k === "floor" ? "Floor" : "Walls")}</span>
                 </label>
               ))}
             </div>
@@ -881,15 +822,23 @@ export default function RoomCraft() {
               <select
                 ref={inspector}
                 className="field"
+                translate="no"
                 value={id}
                 onChange={(e) => select(+e.target.value)}
               >
                 <option value={0}>
-                  Choose from {room.items.length} pieces
+                  {room.items.length === 0
+                    ? t("No pieces in this room")
+                    : plural(
+                        room.items.length,
+                        "Choose from {count} piece",
+                        "Choose from {count} pieces",
+                      )}
                 </option>
                 {room.items.map((i, k) => (
                   <option key={i.id} value={i.id}>
-                    {k + 1}. {i.kind} · {i.w} × {i.d}
+                    {units.number(k + 1)}. {t(i.kind)} ·{" "}
+                    {units.dimensions(i.w, i.d)}
                   </option>
                 ))}
               </select>
@@ -979,15 +928,17 @@ export default function RoomCraft() {
                     [0, 1],
                   ].map(([x, y], k) => {
                     const Icon = [ArrowUp, ArrowLeft, ArrowRight, ArrowDown][k];
+                    const action = t(
+                      ["Move up", "Move left", "Move right", "Move down"][k],
+                    );
                     return (
                       <button
                         type="button"
                         key={x + "-" + y}
                         className="tool"
-                        title={"Move " + ["up", "left", "right", "down"][k]}
-                        aria-label={
-                          "Move " + ["up", "left", "right", "down"][k]
-                        }
+                        translate="no"
+                        title={action}
+                        aria-label={action}
                         onClick={() =>
                           patch({
                             x: item.x + x * (snap ? 5 : 1),
@@ -999,21 +950,23 @@ export default function RoomCraft() {
                       </button>
                     );
                   })}
-                  <span className="code">{item.angle}°</span>
+                  <span className="code">{units.number(item.angle)}°</span>
                 </div>
-                <p className="hint">
-                  {size.w} × {size.d} cm · → {w - size.w - item.x} cm · ↓{" "}
-                  {d - size.d - item.y} cm
+                <p className="hint" translate="no">
+                  <bdi>{units.cm(size.w, size.d)}</bdi> · →{" "}
+                  <bdi>{units.cm(w - size.w - item.x)}</bdi> · ↓{" "}
+                  <bdi>{units.cm(d - size.d - item.y)}</bdi>
                 </p>
                 <button
                   type="button"
                   className="subtle"
+                  translate="no"
                   onClick={() => {
                     stage.current?.focus({ preventScroll: true });
                     stage.current?.scrollIntoView({ block: "center" });
                   }}
                 >
-                  ↑ {three ? "3D view" : "Floor plan"}
+                  ↑ {t(three ? "3D view" : "Floor plan")}
                 </button>
               </div>
             ) : (
@@ -1031,12 +984,13 @@ export default function RoomCraft() {
                   type="button"
                   className="btn"
                   key={name}
+                  translate="no"
                   onClick={() => {
                     commit(sample(name));
                     select(0);
                   }}
                 >
-                  {name}
+                  {t(name)}
                 </button>
               ))}
             </div>
@@ -1045,8 +999,8 @@ export default function RoomCraft() {
               buying furniture. The 3D view uses low cutaway walls.
             </p>
             {ready && draftAvailable && (
-              <p className="hint">
-                This tab keeps a draft on reload. Use Save plan to keep a file.
+              <p className="hint" translate="no">
+                {t("This tab keeps a draft on reload. Use Save plan to keep a file.")}
               </p>
             )}
           </div>

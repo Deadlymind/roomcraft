@@ -116,6 +116,15 @@
     font-weight: 600;
     margin-inline-end: auto;
   }
+  /* These labels are rendered directly and skip the shared text translator. */
+  html:is([lang="ar"], [lang="ur"], [lang="bn"], [lang="hi"]) &
+    :is(button, select, p, .code)[translate="no"] {
+    font-family: "Loadout Script", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  html[dir="rtl"] & .bar .code {
+    direction: rtl;
+  }
   & .bar label:has(input[type="range"]) {
     flex: 1 1 100px;
     max-width: 240px;

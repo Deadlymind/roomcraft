@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "Choisissez un plan RoomCraft au format JSON de 200 Ko maximum.",
   "Choose a RoomCraft JSON plan with valid dimensions.": "Choisissez un plan RoomCraft au format JSON dont les dimensions sont valides.",
   "Choose from": "Choisir parmi",
+  "Choose from {count} piece": "Choisir parmi {count} élément",
+  "Choose from {count} pieces": "Choisir parmi {count} éléments",
   "Close": "Fermer",
   "Close guide": "Fermer le guide",
   "Console": "Meuble bas",
@@ -73,6 +75,7 @@
   "Move right": "Déplacer vers la droite",
   "Move up": "Déplacer vers le haut",
   "Nightstand": "Table de chevet",
+  "No pieces in this room": "La pièce est vide",
   "Office": "Bureau",
   "Open": "Ouvrir",
   "Open editor": "Ouvrir l’éditeur",
@@ -81,6 +84,7 @@
   "Output": "Sortie",
   "Page not found": "Page introuvable",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "Sélectionnez un élément dans la scène pour modifier sa position, sa taille, sa couleur et son orientation. Faites glisser la scène pour changer de point de vue.",
+  "Pieces": "Éléments",
   "Plan a room, arrange furniture and view it in 3D.": "Dessinez le plan d’une pièce, disposez les meubles et découvrez le résultat en 3D.",
   "Plant": "Plante",
   "Privacy": "Confidentialité",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "Où mes fichiers sont-ils traités ?",
   "Width": "Largeur",
   "Width (cm)": "Largeur (cm)",
+  "Width × Depth × Height (cm)": "Largeur × profondeur × hauteur (cm)",
   "Your files are processed in this tab.": "Vos fichiers sont traités dans cet onglet.",
   "pieces": "éléments",
-  "pieces overlap. Check the red outlines in the floor plan.": "éléments se chevauchent. Repérez les contours rouges sur le plan au sol."
+  "pieces overlap. Check the red outlines in the floor plan.": "éléments se chevauchent. Repérez les contours rouges sur le plan au sol.",
+  "{area} m²": "{area} m²",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count} élément en chevauche un autre. Repérez les contours rouges sur le plan au sol.",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count} éléments se chevauchent. Repérez les contours rouges sur le plan au sol.",
+  "{size} cm": "{size} cm"
 }

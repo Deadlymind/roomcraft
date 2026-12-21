@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "Wähle einen RoomCraft-Plan im JSON-Format mit höchstens 200 KB aus.",
   "Choose a RoomCraft JSON plan with valid dimensions.": "Wähle einen RoomCraft-Plan im JSON-Format mit gültigen Maßen aus.",
   "Choose from": "Auswahl aus",
+  "Choose from {count} piece": "Auswahl aus {count} Gegenstand",
+  "Choose from {count} pieces": "Auswahl aus {count} Gegenständen",
   "Close": "Schließen",
   "Close guide": "Anleitung schließen",
   "Console": "Lowboard",
@@ -73,6 +75,7 @@
   "Move right": "Nach rechts verschieben",
   "Move up": "Nach oben verschieben",
   "Nightstand": "Nachttisch",
+  "No pieces in this room": "Der Raum ist leer",
   "Office": "Arbeitszimmer",
   "Open": "Öffnen",
   "Open editor": "Editor öffnen",
@@ -81,6 +84,7 @@
   "Output": "Ausgabe",
   "Page not found": "Seite nicht gefunden",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "Wähle einen Gegenstand in der Ansicht aus, um Position, Größe, Farbe und Drehwinkel anzupassen. Ziehe die Ansicht, um den Blickwinkel zu ändern.",
+  "Pieces": "Gegenstände",
   "Plan a room, arrange furniture and view it in 3D.": "Plane einen Raum, stelle die Möbel auf und sieh dir das Ergebnis in 3D an.",
   "Plant": "Pflanze",
   "Privacy": "Datenschutz",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "Wo werden meine Dateien verarbeitet?",
   "Width": "Breite",
   "Width (cm)": "Breite (cm)",
+  "Width × Depth × Height (cm)": "Breite × Tiefe × Höhe (cm)",
   "Your files are processed in this tab.": "Deine Dateien werden in diesem Tab verarbeitet.",
   "pieces": "Gegenständen",
-  "pieces overlap. Check the red outlines in the floor plan.": "Gegenstände überlappen sich. Prüfe die roten Umrisse im Grundriss."
+  "pieces overlap. Check the red outlines in the floor plan.": "Gegenstände überlappen sich. Prüfe die roten Umrisse im Grundriss.",
+  "{area} m²": "{area} m²",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count} Gegenstand überschneidet sich mit einem anderen. Prüfe die roten Umrisse im Grundriss.",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count} Gegenstände überlappen sich. Prüfe die roten Umrisse im Grundriss.",
+  "{size} cm": "{size} cm"
 }

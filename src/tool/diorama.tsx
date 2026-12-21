@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { type Item, type Plan, footprint } from "./plan";
 type Block = {
   x: number;
@@ -256,7 +257,7 @@ export function Diorama({
     <svg
       className="scene"
       role="img"
-      aria-label="Three-dimensional room preview"
+      aria-label={t("Three-dimensional room preview")}
       viewBox={[x, y, Math.max(...xs) - x + 20, Math.max(...ys) - y + 20].join(
         " ",
       )}
@@ -289,7 +290,7 @@ export function Diorama({
           const size = footprint(i);
           return (
             <g key={i.id} data-piece-id={i.id} style={{ cursor: "pointer" }}>
-              <title>{i.kind}</title>
+              <title>{t(i.kind)}</title>
               <polygon
                 points={points(quad(i.x + 3, i.y + 3, 0.2, size.w, size.d))}
                 fill="#221507"

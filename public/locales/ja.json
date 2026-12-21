@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "200 KB以下のRoomCraftの平面図ファイル（JSON形式）を選択してください。",
   "Choose a RoomCraft JSON plan with valid dimensions.": "寸法が正しく設定されたRoomCraftの平面図ファイル（JSON形式）を選択してください。",
   "Choose from": "全",
+  "Choose from {count} piece": "全{count}点から選択",
+  "Choose from {count} pieces": "全{count}点から選択",
   "Close": "閉じる",
   "Close guide": "ガイドを閉じる",
   "Console": "ローボード",
@@ -73,6 +75,7 @@
   "Move right": "右に移動",
   "Move up": "上に移動",
   "Nightstand": "ナイトテーブル",
+  "No pieces in this room": "家具がありません",
   "Office": "仕事部屋",
   "Open": "開く",
   "Open editor": "エディターを開く",
@@ -81,6 +84,7 @@
   "Output": "出力",
   "Page not found": "ページが見つかりません",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "部屋の中の家具を選ぶと、位置、サイズ、色、回転角度を調整できます。画面をドラッグすると視点が変わります。",
+  "Pieces": "家具一覧",
   "Plan a room, arrange furniture and view it in 3D.": "部屋の間取りを決めて家具を配置し、仕上がりを3Dで確認できます。",
   "Plant": "観葉植物",
   "Privacy": "プライバシー",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "ファイルはどこで処理されますか？",
   "Width": "幅",
   "Width (cm)": "幅（cm）",
+  "Width × Depth × Height (cm)": "幅 × 奥行き × 高さ（cm）",
   "Your files are processed in this tab.": "ファイルはこのタブ内で処理されます。",
   "pieces": "点から選択",
-  "pieces overlap. Check the red outlines in the floor plan.": "点の家具が重なっています。平面図で赤い枠を確認してください。"
+  "pieces overlap. Check the red outlines in the floor plan.": "点の家具が重なっています。平面図で赤い枠を確認してください。",
+  "{area} m²": "{area}㎡",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count}点の家具がほかの家具と重なっています。平面図で赤い枠を確認してください。",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count}点の家具が重なっています。平面図で赤い枠を確認してください。",
+  "{size} cm": "{size} cm"
 }

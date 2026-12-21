@@ -33,6 +33,8 @@
   "Choose a RoomCraft JSON plan up to 200 KB.": "Elige un plano de RoomCraft en formato JSON de hasta 200 KB.",
   "Choose a RoomCraft JSON plan with valid dimensions.": "Elige un plano de RoomCraft en formato JSON con dimensiones válidas.",
   "Choose from": "Elegir entre",
+  "Choose from {count} piece": "Elegir entre {count} objeto",
+  "Choose from {count} pieces": "Elegir entre {count} objetos",
   "Close": "Cerrar",
   "Close guide": "Cerrar guía",
   "Console": "Consola",
@@ -73,6 +75,7 @@
   "Move right": "Mover a la derecha",
   "Move up": "Mover hacia arriba",
   "Nightstand": "Mesita de noche",
+  "No pieces in this room": "La habitación está vacía",
   "Office": "Despacho",
   "Open": "Abrir",
   "Open editor": "Abrir el editor",
@@ -81,6 +84,7 @@
   "Output": "Salida",
   "Page not found": "Página no encontrada",
   "Pick a piece in the scene to adjust its position, size, colour and rotation. Drag the scene to change your viewpoint.": "Selecciona un objeto en la escena para ajustar su posición, tamaño, color y ángulo de giro. Arrastra la escena para cambiar el punto de vista.",
+  "Pieces": "Objetos",
   "Plan a room, arrange furniture and view it in 3D.": "Diseña una habitación, coloca los muebles y mira el resultado en 3D.",
   "Plant": "Planta",
   "Privacy": "Privacidad",
@@ -127,7 +131,12 @@
   "Where are my files processed?": "¿Dónde se procesan mis archivos?",
   "Width": "Ancho",
   "Width (cm)": "Ancho (cm)",
+  "Width × Depth × Height (cm)": "Ancho × profundidad × altura (cm)",
   "Your files are processed in this tab.": "Tus archivos se procesan en esta pestaña.",
   "pieces": "objetos",
-  "pieces overlap. Check the red outlines in the floor plan.": "objetos se superponen. Revisa los contornos rojos en el plano de planta."
+  "pieces overlap. Check the red outlines in the floor plan.": "objetos se superponen. Revisa los contornos rojos en el plano de planta.",
+  "{area} m²": "{area} m²",
+  "{count} piece overlaps. Check the red outlines in the floor plan.": "{count} objeto se superpone a otro. Revisa los contornos rojos en el plano de planta.",
+  "{count} pieces overlap. Check the red outlines in the floor plan.": "{count} objetos se superponen. Revisa los contornos rojos en el plano de planta.",
+  "{size} cm": "{size} cm"
 }
