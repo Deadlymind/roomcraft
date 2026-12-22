@@ -11,10 +11,10 @@ export function heroCamera(room: Shell, width: number, height: number, tall: boo
     const top = 92;
     const base = top + scale * room.h;
     const horizon = base - scale * eye;
-    // The front edge of the floor meets the lower edge of the picture.
-    const ratio = (height - 22 - horizon) / (base - horizon);
+    // The front edge of the floor meets the lower edge of the picture, where the slab begins.
+    const ratio = (height - horizon) / (base - horizon);
     return sectionCamera(room, { width, height, scale, base, eye, away: room.d / Math.max(0.2, ratio - 1) });
   }
   const share = 0.64;
-  return sectionCamera(room, { width, height, scale: (height * share) / room.h, base: height * share, eye: room.h, away: room.d / (0.985 / share - 1) });
+  return sectionCamera(room, { width, height, scale: (height * share) / room.h, base: height * share, eye: room.h, away: room.d / (1 / share - 1) });
 }

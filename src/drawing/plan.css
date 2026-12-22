@@ -57,6 +57,12 @@
 .plan-item.flat path {
   stroke: var(--line);
 }
+.plan-item.overhead path {
+  fill: transparent;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
 .plan text {
   fill: var(--ink);
   font-family: var(--font);
@@ -143,4 +149,16 @@
   fill: var(--sun);
   stroke: var(--sun-edge);
   stroke-width: 2;
+}
+.stand-sight {
+  fill: var(--sun);
+  opacity: 0.55;
+}
+.stand circle {
+  fill: var(--ink);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+.stand {
+  pointer-events: none;
 }

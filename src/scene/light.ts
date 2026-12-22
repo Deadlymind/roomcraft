@@ -63,7 +63,9 @@ export function packLight(plan: Plan, sun: Sun) {
   const patches = patchesOf(plan, sun.toward)
     .sort((one, two) => two.area - one.area)
     .slice(0, mostPatches);
-  const bulbs = plan.items.filter((one) => one.kind === "Floor lamp" || one.kind === "Hanging lamp").slice(0, mostBulbs);
+  const lamps = plan.items.filter((one) => one.kind === "Floor lamp" || one.kind === "Hanging lamp").slice(0, mostBulbs);
+  // A room without a lamp of its own has a plain light on the ceiling, or it would be black at night.
+  const plain = !lamps.length;
   return {
     windows: windows.length,
     a: new Float32Array(a),
@@ -71,14 +73,14 @@ export function packLight(plan: Plan, sun: Sun) {
     c: new Float32Array(c),
     patches: patches.length,
     patch: new Float32Array(patches.flatMap((one) => [...centreOf(one.points), one.area])),
-    bulbs: bulbs.length,
+    bulbs: plain ? 1 : lamps.length,
     bulbA: new Float32Array(
-      bulbs.flatMap((one) => {
+      plain ? [plan.w / 2, plan.d / 2, plan.h - 14, 1000] : lamps.flatMap((one) => {
         const r = rectOf(one);
         const hangs = one.kind === "Hanging lamp";
         return [r.x + r.w / 2, r.y + r.d / 2, hangs ? Math.max(20, plan.h - one.h) + 12 : one.h - 15, one.w / 2];
       }),
     ),
-    bulbB: new Float32Array(bulbs.flatMap((one) => (one.kind === "Hanging lamp" ? [1, 14] : [0, 15]))),
+    bulbB: new Float32Array(plain ? [0, 15] : lamps.flatMap((one) => (one.kind === "Hanging lamp" ? [1, 14] : [0, 15]))),
   };
 }

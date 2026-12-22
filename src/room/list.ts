@@ -1,6 +1,5 @@
 // The list of pieces: what to buy, how large it is and how many of it.
 import type { Kind } from "./catalog";
-import { catalog } from "./catalog";
 import type { Item } from "./plan";
 
 export type Row = { ids: number[]; kind: Kind; name?: string; w: number; d: number; h: number; color: string; have: boolean };
@@ -18,9 +17,6 @@ export function listOf(items: readonly Item[]): Row[] {
   }
   return [...rows.values()];
 }
-
-/** The pieces in the order of the numbers on the plan. */
-export const furniture = (items: readonly Item[]): Item[] => items.filter((one) => catalog[one.kind].group !== "Building" || one.kind === "Box");
 
 /** Spreadsheets run text that starts like a formula, so that is taken as text. */
 const cell = (value: string | number, separator: string): string => {

@@ -306,20 +306,19 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   letter-spacing: -0.01em;
   text-decoration: none;
 }
-.head nav {
+.head > nav:not([popover]) {
   display: flex;
   gap: 4px;
   margin-inline-end: 14px;
 }
-.head nav a {
+.head > nav:not([popover]) a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding-inline: 12px;
   text-decoration: none;
 }
-.head nav a:hover,
-.head nav a[aria-current] {
+.head > nav:not([popover]) :is(a:hover, a[aria-current]) {
   text-decoration: underline;
 }
 .icon-button {
@@ -358,14 +357,22 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .menu-button {
   display: none;
 }
+/* Only opened from the button that a narrow header has. */
 .menu {
-  inset: auto;
+  inset: calc(var(--head) - 4px) 8px auto auto;
   margin: 0;
   padding: 8px;
   border: 1.5px solid var(--ink);
   border-radius: 2px;
   background: var(--sheet);
   color: var(--ink);
+}
+.menu:popover-open {
+  display: grid;
+  min-width: 220px;
+}
+[dir="rtl"] .menu {
+  inset: calc(var(--head) - 4px) auto auto 8px;
 }
 .menu a,
 .menu button {
@@ -426,7 +433,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   .head {
     border-block-end-width: 8px;
   }
-  .head nav {
+  .head > nav:not([popover]) {
     display: none;
   }
   .menu-button {

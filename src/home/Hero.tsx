@@ -1,18 +1,19 @@
 "use client";
 // The first screen: a wall with a window in it, drawn by the same painter as the editor.
+import { Move } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Choice, Hold } from "@/drawing/hold";
 import { whole } from "@/drawing/units";
 import { t } from "@/i18n";
 import { inspect } from "@/room/checks";
-import { roleOf } from "@/room/catalog";
 import { toHash } from "@/room/link";
 import type { Doc } from "@/room/plan";
-import { planOf } from "@/room/plan";
+import { planOf, rectOf } from "@/room/plan";
 import { sunAt } from "@/room/sun";
 import { clearWidth } from "@/room/walk";
 import { project } from "@/scene/camera";
-import { Handles } from "@/scene/Handles";
+import { Handles, standing } from "@/scene/Handles";
 import { wallBrightness } from "@/scene/light";
 import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
@@ -21,15 +22,15 @@ import { useLocale } from "@/use-locale";
 import { heroCamera } from "./heroCamera";
 import { Sketch } from "./Sketch";
 import { SunRail } from "./SunRail";
-import type { RoomHold } from "./useSampleRoom";
+import { homeRoom } from "./useSampleRoom";
 
 const dayRange = [360, 1320] as const;
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-type Props = { doc: Doc; time: number; setTime: (time: number) => void; hold: RoomHold; chosen: number | null; touched: boolean };
+type Props = { doc: Doc; time: number; setTime: (time: number) => void; hold: Hold; chosen: Choice | null; touched: boolean };
 
 export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
-  useLocale();
+  const locale = useLocale();
   const [stage, size] = useSize<HTMLDivElement>();
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === "dark";
@@ -42,19 +43,20 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
   const picture = useMemo<Picture | null>(() => camera && { plan, camera, sun, marks: narrow.map((one) => one.area), colors: colorsFor(dark) }, [plan, camera, sun, narrow, dark]);
   const light = picture ? (wallBrightness(sun.altitude) < 0.32 ? "evening" : "bright") : "";
 
+  // The sun moves along the sill of the window in the upper wall, or where it was before somebody moved it.
+  const glass = useMemo(() => plan.openings.find((one) => one.kind === "Window" && one.side === "top") ?? homeRoom().shell.openings[0], [plan.openings]);
+
   // The words stand on the wall: they start where it starts and end before the lamp.
   const place = useMemo(() => {
     if (!camera || tall) return null;
     const [left] = project(camera, [0, 0, 0]);
-    const [glass] = plan.openings;
     const [right] = project(camera, [glass.at, 0, 0]);
     const lamp = project(camera, [280, 0, 0])[0];
     const [, below] = project(camera, [0, 30, 82]);
-    return { left: Math.max(24, left + 24), width: Math.max(lamp - left - 36, Math.min(right - left - 60, 300)), height: below - 30 };
-  }, [camera, tall, plan.openings]);
+    return { left: Math.max(24, left + 24), width: Math.max(lamp - left - 36, Math.min(right - left - 60, 300)), height: below - 46 };
+  }, [camera, tall, glass]);
 
   const words = useRef<HTMLDivElement>(null);
-  const locale = useLocale();
   useBrowserLayoutEffect(() => {
     // Some languages need more words than the wall has room for, so the lettering gets smaller.
     const block = words.current;
@@ -84,20 +86,27 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
       const [right] = project(camera, [plan.w, 0, plan.h]);
       return { left: left + 4, top: 14, width: right - left - 8, height: top - 14 };
     }
-    const [glass] = plan.openings;
     const [left, top] = project(camera, [glass.at, 0, glass.sill + glass.h]);
     const [right, bottom] = project(camera, [glass.at + glass.w, 0, glass.sill]);
     return { left, top, width: right - left, height: bottom - top };
-  }, [camera, tall, plan]);
+  }, [camera, tall, plan.w, plan.h, glass]);
+
+  // The armchair wears a sign that it can be moved, until something has been moved.
+  const handle = useMemo(() => {
+    const chair = plan.items.find((one) => one.kind === "Armchair");
+    if (!camera || !chair) return null;
+    const { x, y, w, d } = rectOf(chair);
+    return project(camera, [x + w / 2, y + d, 6]);
+  }, [camera, plan]);
 
   // On a phone the rug stays where it is, because a finger on it wants to scroll the page.
-  const furniture = useMemo(() => (tall ? { ...plan, items: plan.items.filter((one) => roleOf(one.kind) !== "flat") } : plan), [plan, tall]);
+  const furniture = useMemo(() => (tall ? standing(plan) : plan), [plan, tall]);
 
   return (
     <section className={`hero ${light}`} aria-labelledby="hero-title">
       <div className="hero-words" ref={words} style={place ? { left: place.left, width: place.width } : undefined}>
         <h1 id="hero-title">Plan a room and watch the sun cross it.</h1>
-        <p>Everything is to scale. Drag the furniture, then move the sun along the sill.</p>
+        <p>Furniture to scale, and light where it would really fall.</p>
         <a className="btn solid" href={address}>
           Open this room in the editor
         </a>
@@ -116,14 +125,19 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
               </span>
             );
           })}
-        {sill && <SunRail box={sill} sky={doc.sky} time={time} range={dayRange} onTime={setTime} dark={light === "evening" && !tall} />}
+        {camera && handle && !touched && (
+          <span className="hero-grip" style={{ left: handle[0], top: handle[1] }} aria-hidden="true">
+            <Move size={20} strokeWidth={1.75} />
+          </span>
+        )}
+        {sill && <SunRail box={sill} sky={doc.sky} time={time} range={dayRange} onTime={setTime} dark={light === "evening" && !tall} corner={tall} />}
       </div>
-      <p className="hero-foot" id="hero-help" data-user-content="">
+      <p className={`hero-foot ${narrow.length ? "warns" : ""}`} id="hero-help" data-user-content="" aria-live="polite">
         {narrow.length
           ? t("Only {width} cm to walk through there. A person needs {clear}.", { width: whole(narrow[0].width), clear: clearWidth })
           : touched && passages.length
             ? t("Every way is wide enough. The narrowest is {width} cm.", { width: whole(passages[0].width) })
-            : t("Drag any piece, or choose one with the Tab key and move it with the arrows.")}
+            : t("Drag any piece, or pick one with the Tab key and use the arrows. Then move the sun along the sill.")}
       </p>
     </section>
   );

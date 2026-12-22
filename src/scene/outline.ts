@@ -1,7 +1,8 @@
 // Pieces as flat outlines on the canvas, for the pointer, the focus ring and screen readers.
 import { roleOf } from "@/room/catalog";
 import { hull, type Point } from "@/room/geometry";
-import { type Item, type Plan, rectOf } from "@/room/plan";
+import { onWall, wallLine } from "@/room/openings";
+import { type Item, type Opening, type Plan, rectOf, type Shell, type Side, sides } from "@/room/plan";
 import { type Camera, project } from "./camera";
 import { invert, sub, transform, type Vec } from "./mat";
 
@@ -28,10 +29,14 @@ export function outlineOf(item: Item, camera: Camera, room: number): Point[] {
   return hull(points);
 }
 
-/** Where the line of sight through a point of the canvas meets a piece first. */
-function touch(camera: Camera, x: number, y: number, item: Item, room: number): { far: number; at: Vec } | null {
+/** The line of sight through a point of the canvas. */
+function sight(camera: Camera, x: number, y: number): Vec {
   const [px, py, pz, pw] = transform(invert(camera.matrix), [(x / camera.width) * 2 - 1, 1 - (y / camera.height) * 2, 0.5]);
-  const way = sub([px / pw, py / pw, pz / pw], camera.eye);
+  return sub([px / pw, py / pw, pz / pw], camera.eye);
+}
+
+/** Where a line of sight meets a piece first. */
+function touch(camera: Camera, way: Vec, item: Item, room: number): { far: number; at: Vec } | null {
   const r = rectOf(item);
   const [low, high] = reach(item, room);
   let near = 0;
@@ -55,13 +60,59 @@ function touch(camera: Camera, x: number, y: number, item: Item, room: number): 
 }
 
 /** The piece under a point of the canvas and the spot where it is touched. What lies on the floor comes last. */
-export function pick(plan: Plan, camera: Camera, x: number, y: number): { item: Item; at: Vec } | null {
+export function pick(plan: Plan, camera: Camera, x: number, y: number): { item: Item; at: Vec; far: number } | null {
   let best: { item: Item; at: Vec; far: number } | null = null;
+  const way = sight(camera, x, y);
   for (const item of plan.items) {
-    const hit = touch(camera, x, y, item, plan.h);
+    const hit = touch(camera, way, item, plan.h);
     if (!hit) continue;
     const rank = hit.far + (roleOf(item.kind) === "flat" && item.kind !== "Hanging lamp" ? 1e6 : 0);
     if (!best || rank < best.far) best = { item, at: hit.at, far: rank };
+  }
+  return best;
+}
+
+/** Whether enough of a wall stands to see what is in it. */
+const stands = (camera: Camera, opening: Opening): boolean => camera.cuts[sides.indexOf(opening.side)] > opening.sill + opening.h * 0.5;
+
+/** The outline of a door or a window on its wall, or an empty list when it cannot be seen. */
+export function outlineOfOpening(opening: Opening, room: Shell, camera: Camera): Point[] {
+  if (!stands(camera, opening)) return [];
+  const top = Math.min(opening.sill + opening.h, camera.cuts[sides.indexOf(opening.side)]);
+  const points: Point[] = [];
+  for (const [far, z] of [
+    [opening.at, opening.sill],
+    [opening.at + opening.w, opening.sill],
+    [opening.at + opening.w, top],
+    [opening.at, top],
+  ]) {
+    const [px, py, away] = project(camera, [...onWall(room, opening.side, far, 0), z]);
+    if (away < 5) return [];
+    points.push([px, py]);
+  }
+  return points;
+}
+
+/** How far along a wall and how high the line of sight through a point of the canvas meets it. */
+export function onWallAt(camera: Camera, room: Shell, side: Side, x: number, y: number): { along: number; z: number; far: number } | null {
+  const way = sight(camera, x, y);
+  const { start, along, inward } = wallLine(room, side);
+  const toward = way[0] * inward[0] + way[1] * inward[1];
+  if (Math.abs(toward) < 1e-9) return null;
+  const far = ((start[0] - camera.eye[0]) * inward[0] + (start[1] - camera.eye[1]) * inward[1]) / toward;
+  if (far <= 0) return null;
+  const [px, py] = [camera.eye[0] + way[0] * far, camera.eye[1] + way[1] * far];
+  return { along: (px - start[0]) * along[0] + (py - start[1]) * along[1], z: camera.eye[2] + way[2] * far, far };
+}
+
+/** The door or window under a point of the canvas, unless something stands in front of it. */
+export function pickOpening(plan: Plan, camera: Camera, x: number, y: number): { opening: Opening; along: number; far: number } | null {
+  let best: { opening: Opening; along: number; far: number } | null = null;
+  for (const opening of plan.openings) {
+    if (!stands(camera, opening)) continue;
+    const hit = onWallAt(camera, plan, opening.side, x, y);
+    if (!hit || hit.along < opening.at || hit.along > opening.at + opening.w || hit.z < opening.sill || hit.z > opening.sill + opening.h) continue;
+    if (!best || hit.far < best.far) best = { opening, along: hit.along, far: hit.far };
   }
   return best;
 }

@@ -1,0 +1,116 @@
+// A plan as a list of marks on paper, in centimetres of the room. The picture and the PDF are both
+// drawn from this list, so they can't differ from each other.
+import { nameOf, stacked } from "@/drawing/names";
+import { planSymbol } from "@/drawing/symbols";
+import { labelSize, whole } from "@/drawing/units";
+import { measure, openingPaths, outline, wallPath } from "@/drawing/walls";
+import type { Point, Rect } from "@/room/geometry";
+import { listOf } from "@/room/list";
+import { footprint, type Item, type Plan, wallDepth as T } from "@/room/plan";
+import type { Patch } from "@/room/sun";
+import { mix, rgb, type Rgb, type Tone, toneOf } from "@/scene/shapes";
+
+export type Mark =
+  | { type: "path"; d: string; /** Where the path begins to count from, and its turn in degrees clockwise. */ at?: readonly [x: number, y: number, turn: number]; fill?: string; stroke?: string; width?: number; dash?: readonly number[] }
+  | { type: "text"; text: string; x: number; y: number; size: number; turn?: number; bold?: boolean; color: string };
+
+export type Sheet = { /** The drawing with its dimension lines. */ box: Rect; marks: Mark[] };
+
+export const ink = "#14392f";
+const paper = "#ffffff";
+const light = "#fff3d6";
+const fine = "#7f918a";
+export const hex = ([r, g, b]: Rgb): string => `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
+/** Pale enough to write on. */
+const tinted = (tone: Tone, main: Rgb): string => hex(mix([255, 255, 255], toneOf(tone, main), 0.46));
+
+type Options = {
+  /** Centimetres of the room for one point (or pixel) of the paper. */
+  unit: number;
+  patches?: readonly Patch[];
+  /** Writes the position of each piece on the list beside its name. */
+  numbers?: boolean;
+};
+
+/** The position on the list that each piece has. Walls have none. */
+export function positions(items: readonly Item[]): Map<number, number> {
+  return new Map(listOf(items).flatMap((row, index) => row.ids.map((id) => [id, index + 1] as const)));
+}
+
+export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: Options): Sheet {
+  const marks: Mark[] = [];
+  const path = (d: string, look: Omit<Extract<Mark, { type: "path" }>, "type" | "d">) => marks.push({ type: "path", d, ...look });
+  const floor: Point[] = [
+    [0, 0],
+    [plan.w, 0],
+    [plan.w, plan.d],
+    [0, plan.d],
+  ];
+  path(outline(floor), { fill: paper });
+  for (const { points } of patches) path(outline(points), { fill: light });
+  path(wallPath(plan), { fill: ink });
+  for (const opening of plan.openings) {
+    const { gap, lines, leaves } = openingPaths(opening, plan);
+    path(gap, { fill: paper });
+    path(lines, { stroke: ink, width: 0.6 * unit, dash: opening.kind === "Doorway" ? [5 * unit, 4 * unit] : undefined });
+    for (const { arc, leaf } of leaves) {
+      path(arc, { stroke: fine, width: 0.5 * unit, dash: opening.kind === "Window" ? [2.4 * unit, 2.4 * unit] : undefined });
+      path(leaf, { stroke: ink, width: (opening.kind === "Window" ? 0.8 : 1.8) * unit });
+    }
+  }
+
+  const list = positions(plan.items);
+  for (const item of stacked(plan.items)) {
+    const { w, d } = footprint(item);
+    const [mx, my] = [item.x + w / 2, item.y + d / 2];
+    const angle = (item.angle * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    // The symbol is drawn from its own upper left corner, which turns around the middle of the piece.
+    const at = [mx - (cos * item.w) / 2 + (sin * item.d) / 2, my - (sin * item.w) / 2 - (cos * item.d) / 2, item.angle] as const;
+    const main = rgb(item.color);
+    const lamp = item.kind === "Hanging lamp";
+    for (const shape of planSymbol(item.kind, item.w, item.d, item.h))
+      path(shape.d, lamp ? { at, stroke: ink, width: 0.7 * unit, dash: [3 * unit, 2.4 * unit] } : { at, fill: tinted(shape.tone, main), stroke: item.kind === "Rug" ? fine : ink, width: 0.45 * unit });
+
+    const number = numbers ? list.get(item.id) : undefined;
+    const write = (text: string, x: number, y: number, size: number, turn = 0) => {
+      const a = (turn * Math.PI) / 180;
+      // Written around its middle: capitals are about 0.72 of the size high.
+      marks.push({ type: "text", text, x: x - Math.sin(a) * size * 0.34, y: y + Math.cos(a) * size * 0.34, size, turn, color: ink, bold: numbers });
+    };
+    if (lamp || item.kind === "Rug") {
+      // Something usually stands on or under these, so their number goes to the edge.
+      if (number) write(whole(number), lamp ? item.x + w * 0.86 : item.x + 9 * unit, lamp ? item.y + d * 0.1 : item.y + d - 8 * unit, 8 * unit);
+      continue;
+    }
+    if (numbers && !number) continue;
+    const text = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
+    const [flat, upright] = [Math.min(9 * unit, labelSize(text, w, d)), Math.min(9 * unit, labelSize(text, d, w))];
+    if (flat >= 5.4 * unit) write(text, mx, my, flat);
+    else if (upright >= 5.4 * unit) write(text, mx, my, upright, -90);
+    else if (number) write(whole(number), mx, my, Math.min(9 * unit, w * 0.8, d * 0.8));
+  }
+
+  const dimension = (from: Point, to: Point) => {
+    const text = whole(Math.hypot(to[0] - from[0], to[1] - from[1]));
+    const line = measure(from, to, text, unit * 0.72);
+    if (!line) return;
+    path(line.d, { stroke: ink, width: 0.5 * unit });
+    marks.push({ type: "text", text, x: line.x, y: line.y, size: line.size, turn: line.turn, color: ink });
+  };
+  // Along each wall with an opening a chain of measures, and outside of it the whole length.
+  const chain = 16 * unit;
+  const outer = 34 * unit;
+  for (const side of ["top", "left", "right", "bottom"] as const) {
+    const level = side === "top" || side === "bottom";
+    const long = level ? plan.w : plan.d;
+    const out = (far: number) => (side === "top" || side === "left" ? -T - far : (level ? plan.d : plan.w) + T + far);
+    const point = (along: number, far: number): Point => (level ? [along, out(far)] : [out(far), along]);
+    const run = (a: number, b: number, far: number) => (level ? dimension(point(a, far), point(b, far)) : dimension(point(b, far), point(a, far)));
+    const stops = [0, ...plan.openings.filter((one) => one.side === side).flatMap((one) => [one.at, one.at + one.w]), long].sort((a, b) => a - b);
+    if (stops.length > 2) for (let i = 1; i < stops.length; i += 1) run(stops[i - 1], stops[i], chain);
+    if (side === "top" || side === "left") run(0, long, outer);
+  }
+  const edge = 50 * unit + T;
+  return { box: { x: -edge, y: -edge, w: plan.w + edge + T + 32 * unit, d: plan.d + edge + T + 32 * unit }, marks };
+}

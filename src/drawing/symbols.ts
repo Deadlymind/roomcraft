@@ -1,6 +1,6 @@
 // Pieces as line drawings, made from the same parts as the ones in 3D:
 // from above for the plan, from the front for the catalogue.
-import { catalog, type Kind } from "@/room/catalog";
+import { catalog, type Kind, roleOf } from "@/room/catalog";
 import { hull, type Point } from "@/room/geometry";
 import { partsOf } from "@/scene/furniture";
 import type { Part, Tone } from "@/scene/shapes";
@@ -135,11 +135,14 @@ const remember = (key: string, make: () => Shape[]): Shape[] => {
 };
 const covers = (part: Part): boolean => part.tone !== "glass" && (part.form === "box" || (part.form === "lathe" && part.profile[part.profile.length - 1][0] < 0.1));
 
+const lowest = (part: Part): number => (part.form === "box" ? part.z : part.form === "lathe" ? part.profile[0][1] : part.form === "rod" ? Math.min(part.a[2], part.b[2]) : part.points[0][2]);
+
 /** A piece from above, back edge at the top, in centimetres from its upper left corner. */
 export function planSymbol(kind: Kind, w: number, d: number, h: number): Shape[] {
   return remember(`plan ${kind} ${w} ${d} ${h}`, () => {
     if (kind === "Hanging lamp") return [{ d: ellipse(w / 2, d / 2, w / 2, d / 2), tone: "glow" }];
-    const parts = partsOf(kind, w, d, h);
+    // What lies on a table would only be in the way of its name.
+    const parts = partsOf(kind, w, d, h).filter((part) => roleOf(kind) !== "table" || lowest(part) < h - 0.01);
     return stack(parts.map(fromAbove), (index) => covers(parts[index]));
   });
 }

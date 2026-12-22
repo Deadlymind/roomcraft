@@ -27,7 +27,7 @@ function Room({ name, time }: { name: SampleName; time: number }) {
     return { plan, camera: sectionCamera(plan, { width: size.width, height: size.height, scale, base: horizon + scale * eye, eye, away }), sun: sunAt(doc.sky, time) };
   }, [plan, doc.sky, size, time]);
   return (
-    <a className="house-room" href={`/editor/#start=${name}`} style={{ flexGrow: plan.w }}>
+    <a className="house-room" href={`/editor/#start=${name}`} style={{ flexGrow: plan.w / plan.h }}>
       <div ref={frame} style={{ aspectRatio: `${plan.w} / ${plan.h}` }}>
         <RoomPicture picture={picture} />
       </div>

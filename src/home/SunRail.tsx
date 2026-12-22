@@ -9,7 +9,20 @@ import { useLocale } from "@/use-locale";
 
 export type Box = { left: number; top: number; width: number; height: number };
 
-export function SunRail({ box, sky, time, range, onTime, dark, children }: { /** The piece of sky; its lower edge is the sill. */ box: Box; sky: Sky; time: number; range: readonly [number, number]; onTime: (time: number) => void; /** Whether it is dark behind the numbers. */ dark: boolean; children?: React.ReactNode }) {
+type Props = {
+  /** The piece of sky; its lower edge is the sill. */
+  box: Box;
+  sky: Sky;
+  time: number;
+  range: readonly [number, number];
+  onTime: (time: number) => void;
+  /** Whether it is dark behind the numbers. */
+  dark: boolean;
+  /** Puts the time into the corner of the sky instead of under the sun. */
+  corner?: boolean;
+};
+
+export function SunRail({ box, sky, time, range, onTime, dark, corner = false }: Props) {
   useLocale();
   const [from, to] = range;
   const { width, height } = box;
@@ -44,10 +57,9 @@ export function SunRail({ box, sky, time, range, onTime, dark, children }: { /**
         aria-valuetext={altitude > 0 ? t("{time}, sun {degrees}° high", { time: clock(time), degrees: Math.round(altitude) }) : t("{time}, after dark", { time: clock(time) })}
       />
       {[rise, set].map((one) => (one > from && one < to ? <i key={one} className="sun-tick" style={{ left: across(one) }} /> : null))}
-      <output data-value="" style={{ left: Math.min(width - 34, Math.max(34, x)) }}>
+      <output data-value="" className={corner ? "corner" : ""} style={corner ? undefined : { left: Math.min(width - 34, Math.max(34, x)) }}>
         {clock(time)}
       </output>
-      {children}
     </div>
   );
 }

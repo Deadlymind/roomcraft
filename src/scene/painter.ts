@@ -201,6 +201,11 @@ export class Painter {
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
   }
 
+  private choose({ program }: Program): void {
+    // biome-ignore lint/correctness/useHookAtTopLevel: this one belongs to WebGL, not to React
+    this.gl.useProgram(program);
+  }
+
   private mesh(item: Item, h: number): Loaded {
     return this.load(meshKey(item, h), () => build(partsOf(item.kind, item.w, item.d, item.h, h), item.color));
   }
@@ -217,7 +222,7 @@ export class Painter {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets.height);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(this.depth.program);
+    this.choose(this.depth);
     const [x, y] = [plan.w / 2, plan.d / 2];
     // Rows of the texture run down the plan.
     gl.uniformMatrix4fv(this.depth.at("uMatrix"), false, orthographic(x - span / 2, x + span / 2, y - span / 2, y + span / 2, -1000, 1000));
@@ -228,7 +233,7 @@ export class Painter {
     gl.disable(gl.BLEND);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets.open);
-    gl.useProgram(this.cavity.program);
+    this.choose(this.cavity);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.height);
     gl.uniform1i(this.cavity.at("uHeight"), 0);
@@ -251,7 +256,7 @@ export class Painter {
     gl.viewport(0, 0, shadowSize, shadowSize);
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.depth.program);
+    this.choose(this.depth);
     gl.uniformMatrix4fv(this.depth.at("uMatrix"), false, this.sunMatrix);
     for (const item of plan.items) if (shades(item)) this.draw(this.depth, this.mesh(item, plan.h), item);
   }
@@ -280,7 +285,7 @@ export class Painter {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(main.program);
+    this.choose(main);
     [this.height, this.open[0], this.open[1], this.shadow].forEach((texture, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, texture);

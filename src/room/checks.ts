@@ -1,5 +1,5 @@
 // What is wrong with a plan, in the order in which it would annoy somebody living there.
-import { catalog, roleOf } from "./catalog";
+import { roleOf } from "./catalog";
 import { meets } from "./geometry";
 import { hits, isWay, swingsOf, zoneOf } from "./openings";
 import { type Item, type Opening, overlaps, type Plan, rectOf } from "./plan";
@@ -44,5 +44,3 @@ export function inspect(plan: Plan): Findings {
   for (const opening of plan.openings) for (const a of plan.items) if (stopsWindow(a, opening, plan)) checks.push({ kind: "window", key: `window-${opening.id}-${a.id}`, a, opening });
   return { ...found, checks };
 }
-
-export const usesFloor = (item: Item): boolean => roleOf(item.kind) !== "flat" && catalog[item.kind].group !== "Building";

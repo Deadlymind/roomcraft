@@ -157,7 +157,7 @@ float cavity(vec3 p) {
   if (z < 75.0) return mix(a.w, b.x, (z - 48.0) / 27.0);
   if (z < 105.0) return mix(b.x, b.y, (z - 75.0) / 30.0);
   if (z < 150.0) return mix(b.y, b.z, (z - 105.0) / 45.0);
-  return mix(b.z, b.w, clamp((z - 150.0) / 55.0, 0.0, 1.0));
+  return mix(mix(b.z, b.w, clamp((z - 150.0) / 55.0, 0.0, 1.0)), 1.0, smoothstep(205.0, 235.0, z));
 }
 
 /** 1 inside a rectangle from the origin, with edges as soft as s. */
@@ -339,7 +339,7 @@ void main() {
     // Polished surfaces mirror the bright windows.
     if (kind == 1 || kind == 9) {
       vec3 r = reflect(-v, n);
-      float shine = (0.035 + 0.5 * pow(1.0 - max(0.0, dot(n, v)), 4.0)) * (uPattern == 3 && kind == 1 ? 0.15 : 0.6);
+      float shine = (0.03 + 0.5 * pow(1.0 - max(0.0, dot(n, v)), 4.0)) * (uPattern == 3 && kind == 1 ? 0.15 : 0.5);
       for (int i = 0; i < uWindows; i++) {
         vec4 A = uWinA[i], B = uWinB[i];
         float f = dot(r.xy, B.zw);
@@ -347,10 +347,14 @@ void main() {
         vec2 rel = p.xy - A.xy;
         float t = -dot(rel, B.zw) / f;
         float m = inside(vec2(dot(rel + r.xy * t, B.xy), p.z + r.z * t - A.z), vec2(A.w, uWinC[i].x), 10.0 + t * 0.22);
-        for (int k = 1; k <= 5; k++) {
-          vec3 q = p + r * t * float(k) / 6.0;
-          m *= 1.0 - smoothstep(0.0, 20.0, heightAt(q.xy) - q.z);
+        if (m < 0.01) continue;
+        float clear = 1.0;
+        for (int k = 1; k <= 14; k++) {
+          float s = (float(k) - 0.5) / 14.0;
+          vec3 q = p + r * t * s;
+          clear = min(clear, 1.0 - smoothstep(-6.0 - 40.0 * s, 26.0 + 40.0 * s, heightAt(q.xy) - q.z));
         }
+        m *= clear;
         col += uSky * m * shine;
       }
     }

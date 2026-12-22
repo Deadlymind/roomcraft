@@ -125,7 +125,7 @@ export function RoomPicture({ picture, className = "" }: { picture: Picture | nu
 
   return (
     <>
-      <canvas ref={ref} className={`room-picture ${className}`} aria-hidden="true" />
+      <canvas ref={ref} className={`room-picture ${className}`} {...{ "aria-hidden": true }} />
       {broken && <p className="no-picture">{t("This browser can’t draw in 3D. Turn on hardware acceleration in its settings, or use the plan, which works without it.")}</p>}
     </>
   );

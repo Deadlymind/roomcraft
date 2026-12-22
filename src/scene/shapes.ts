@@ -159,7 +159,10 @@ export class Builder {
     const paint: Paint = { color: toneOf(part.tone, main), kind: surfaceOf(part.tone) };
     if (part.form === "box") {
       const { x, y, z, w, d, h, round = 0, puff = 0, lean = 0, turn = 0 } = part;
-      if (!round && !lean && !turn) return this.block(x, y, z, w, d, h, paint);
+      if (!round && !lean && !turn) {
+        this.block(x, y, z, w, d, h, paint);
+        return;
+      }
       const [sl, cl, st, ct] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180), Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
       const way = ([a, b, c]: Vec): Vec => {
         const [e, f] = [b * cl - c * sl, b * sl + c * cl];
@@ -188,11 +191,10 @@ export class Builder {
         }
         return;
       }
-      return this.soft(half, radius, puff, place, way, paint);
-    }
-    if (part.form === "rod") return this.rod(part.a, part.b, part.r, part.r2 ?? part.r, paint);
-    if (part.form === "lathe") return this.lathe(part.x, part.y, part.profile, part.stretch ?? 1, part.soft ?? false, paint);
-    this.leaf(part.points, part.width, paint);
+      this.soft(half, radius, puff, place, way, paint);
+    } else if (part.form === "rod") this.rod(part.a, part.b, part.r, part.r2 ?? part.r, paint);
+    else if (part.form === "lathe") this.lathe(part.x, part.y, part.profile, part.stretch ?? 1, part.soft ?? false, paint);
+    else this.leaf(part.points, part.width, paint);
   }
 
   rod(a: Vec, b: Vec, r: number, r2: number, paint: Paint): void {

@@ -1,5 +1,5 @@
 // The furniture: what there is, how big it is, and how it behaves in a room.
-export const groups = ["Living", "Eating", "Sleeping", "Working", "Bathroom", "Building"] as const;
+export const groups = ["Living", "Eating", "Sleeping", "Working", "Bathroom", "Doors, windows, walls"] as const;
 export type Group = (typeof groups)[number];
 
 /**
@@ -53,8 +53,8 @@ const specs = {
   Washbasin: { group: "Bathroom", size: [70, 48, 86], color: "#8fae9b", visit: "front" },
   Toilet: { group: "Bathroom", size: [38, 68, 80], color: "#f7f1ea", visit: "front" },
   "Washing machine": { group: "Bathroom", size: [60, 60, 85], color: "#f7f1ea", visit: "front" },
-  "Wall block": { group: "Building", size: [60, 60, 260], color: "#f9efea" },
-  Box: { group: "Building", size: [80, 60, 75], color: "#c79a6b" },
+  "Wall block": { group: "Doors, windows, walls", size: [60, 60, 260], color: "#f9efea" },
+  Box: { group: "Doors, windows, walls", size: [80, 60, 75], color: "#c79a6b" },
 } as const satisfies Record<string, Spec>;
 
 export type Kind = keyof typeof specs;
@@ -62,3 +62,5 @@ export const catalog: Record<Kind, Spec> = specs;
 export const kinds = Object.keys(specs) as Kind[];
 export const isKind = (name: unknown): name is Kind => typeof name === "string" && Object.hasOwn(specs, name);
 export const roleOf = (kind: Kind): Role | undefined => catalog[kind].role;
+/** Pieces for which it matters when the sun reaches them. */
+export const sunny = (kind: Kind): boolean => roleOf(kind) !== "flat" && kind !== "Floor lamp" && kind !== "Wall block";

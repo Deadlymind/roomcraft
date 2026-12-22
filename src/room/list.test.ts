@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { catalog, kinds } from "./catalog";
+import { floors, nameOfColor, paintsFor, walls } from "./colors";
+import { csv, listOf, separatorFor } from "./list";
+import { piece, planOf } from "./plan";
+import { sample } from "./samples";
+import { barLength, pointsPerCm, scaleFor } from "./scale";
+
+describe("the list of furniture", () => {
+  it("puts equal pieces on one line and leaves out walls", () => {
+    const rows = listOf([...planOf(sample("Kitchen")).items, piece("Wall block", 90, 0, 0)]);
+    expect(rows.find((one) => one.kind === "Chair")?.ids).toHaveLength(4);
+    expect(rows.some((one) => one.kind === "Wall block")).toBe(false);
+    expect(rows.reduce((sum, one) => sum + one.ids.length, 0)).toBe(planOf(sample("Kitchen")).items.length);
+  });
+
+  it("keeps apart what differs in size, colour, name or owner", () => {
+    const chair = piece("Chair", 1, 0, 0);
+    expect(listOf([chair, { ...chair, id: 2, w: 50 }, { ...chair, id: 3, color: "#000000" }, { ...chair, id: 4, name: "Throne" }, { ...chair, id: 5, have: true }])).toHaveLength(5);
+  });
+});
+
+describe("the shopping list as a file", () => {
+  it("quotes what needs it", () => {
+    expect(csv([["Name", "Size"], ['A "good" chair', 46], ["one,two", 1]])).toBe('\uFEFFName,Size\r\n"A ""good"" chair",46\r\n"one,two",1\r\n');
+    expect(csv([["a;b", "c,d"]], ";")).toBe('\uFEFF"a;b";c,d\r\n');
+  });
+
+  it("does not let a name act as a formula", () => {
+    expect(csv([["=HYPERLINK(1)", -5]])).toBe("\uFEFF'=HYPERLINK(1),-5\r\n");
+  });
+
+  it("uses semicolons where the comma is the decimal sign", () => {
+    expect(separatorFor("en")).toBe(",");
+    expect(separatorFor("de")).toBe(";");
+    expect(separatorFor("fr")).toBe(";");
+    expect(separatorFor("ja")).toBe(",");
+  });
+});
+
+describe("the scale of a drawing", () => {
+  it("is the largest one from a ruler at which the room fits", () => {
+    const space = { w: 700, h: 420 };
+    expect(scaleFor(720, 440, space)).toBe(50);
+    expect(scaleFor(150, 150, space)).toBe(20);
+    expect(scaleFor(1200, 1200, space)).toBe(100);
+    expect(400 * pointsPerCm(50)).toBeCloseTo(226.8, 1);
+  });
+
+  it("comes with a bar of a round length", () => {
+    expect(barLength(720)).toBe(200);
+    expect(barLength(150)).toBe(50);
+    expect(barLength(1200)).toBe(300);
+  });
+});
+
+describe("colours", () => {
+  it("all have a name", () => {
+    for (const color of [...floors, ...walls, ...kinds.flatMap(paintsFor), ...kinds.map((kind) => catalog[kind].color)]) expect(nameOfColor(color), color).not.toMatch(/^#/);
+    expect(nameOfColor("#123456")).toBe("#123456");
+  });
+
+  it("begin with the one a piece comes with", () => {
+    for (const kind of kinds) {
+      expect(paintsFor(kind)[0]).toBe(catalog[kind].color);
+      expect(new Set(paintsFor(kind)).size).toBe(paintsFor(kind).length);
+    }
+  });
+});

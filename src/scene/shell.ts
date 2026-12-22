@@ -86,6 +86,23 @@ function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): v
   }
 }
 
+/** Where the two panels of a door begin and end. */
+const panels = (top: number): [low: number, high: number][] => [
+  [16, Math.min(88, top * 0.42)],
+  [Math.min(112, top * 0.54), top - 15],
+];
+/** The four strips of a rectangular moulding. */
+function outline(left: number, right: number, low: number, high: number): [far: [number, number], z: [number, number]][] {
+  if (right - left < 8 || high - low < 8) return [];
+  const thin = 1.3;
+  return [
+    [[left, right], [low, low + thin]],
+    [[left, right], [high - thin, high]],
+    [[left, left + thin], [low, high]],
+    [[right - thin, right], [low, high]],
+  ];
+}
+
 function opening(builder: Builder, frame: Frame, one: Opening, room: Shell, colors: ShellColors): void {
   const { at, w, h, sill, kind } = one;
   const p = frame.at;
@@ -116,25 +133,36 @@ function opening(builder: Builder, frame: Frame, one: Opening, room: Shell, colo
   ] as [number, number][])
     wallBlock(builder, frame, far, [-1.6, 0], [0, top + trim], colors.trim);
   wallBlock(builder, frame, [at, at + w], [-1.6, 0], [top, top + trim], colors.trim);
+  const leafColor = mix(colors.trim, own, 0.3);
+  const lineColor = mix(leafColor, colors.cut, 0.2);
   if (kind === "Doorway" || one.swing !== "in") {
-    if (kind === "Door") wallBlock(builder, frame, [at, at + w], [6, 10], [0.5, top], colors.frame);
+    if (kind === "Door") {
+      wallBlock(builder, frame, [at, at + w], [6, 10], [0.5, top], leafColor);
+      for (const [low, high] of panels(top)) for (const [far, z] of outline(12, w - 12, low, high)) wallBlock(builder, frame, [at + far[0], at + far[1]], [5.6, 6], z, lineColor);
+    }
     return;
   }
-  // The leaf stands open, which shows the room it takes.
+  // The leaf stands ajar: one sees that it opens inwards, and it hides nothing.
   const count = leavesOf(one);
   const wide = w / count;
   for (let i = 0; i < count; i += 1) {
     const start = count === 1 ? one.hinge === "start" : i < count / 2;
     const hinge = start ? at + i * wide : at + (i + 1) * wide;
-    const angle = (74 * Math.PI) / 180;
+    const angle = (24 * Math.PI) / 180;
     const way = start ? 1 : -1;
     const spot = (far: number, thick: number, z: number): Vec => p(hinge + way * (Math.cos(angle) * far + Math.sin(angle) * thick), -(Math.sin(angle) * far - Math.cos(angle) * thick), z);
     const turn = (alongLeaf: number, across: number): Vec => {
       const [a, b] = [way * (Math.cos(angle) * alongLeaf + Math.sin(angle) * across), -(Math.sin(angle) * alongLeaf - Math.cos(angle) * across)];
       return [frame.along[0] * a + frame.outward[0] * b, frame.along[1] * a + frame.outward[1] * b, 0];
     };
-    const paint = { color: colors.frame, kind: surface.plain, wall: frame.wall };
+    const paint = { color: leafColor, kind: surface.plain, wall: frame.wall };
     const [low, high] = [0.6, top - 0.5];
+    // Two panels on either side, drawn as fine mouldings.
+    for (const [thick, out] of [
+      [-0.3, -1],
+      [4.3, 1],
+    ])
+      for (const [from, to] of panels(top)) for (const [far, z] of outline(12, wide - 12, from, to)) builder.quad(spot(far[0], thick, z[0]), spot(far[1], thick, z[0]), spot(far[1], thick, z[1]), spot(far[0], thick, z[1]), turn(0, out), { color: lineColor, kind: surface.plain, wall: frame.wall, base: z[0] });
     builder.quad(spot(0, 0, low), spot(wide, 0, low), spot(wide, 0, high), spot(0, 0, high), turn(0, -1), paint);
     builder.quad(spot(0, 4, low), spot(wide, 4, low), spot(wide, 4, high), spot(0, 4, high), turn(0, 1), paint);
     builder.quad(spot(wide, 0, low), spot(wide, 4, low), spot(wide, 4, high), spot(wide, 0, high), turn(1, 0), paint);
@@ -143,7 +171,7 @@ function opening(builder: Builder, frame: Frame, one: Opening, room: Shell, colo
       [-3.4, -1],
       [4, 1],
     ]) {
-      const knob: Paint = { color: colors.trim, kind: surface.plain, wall: frame.wall, base: 101 };
+      const knob: Paint = { color: colors.cut, kind: surface.plain, wall: frame.wall, base: 101 };
       builder.quad(spot(wide - 14, thick, 101), spot(wide - 5, thick, 101), spot(wide - 5, thick, 103.4), spot(wide - 14, thick, 103.4), turn(0, out), knob);
       builder.quad(spot(wide - 14, thick, 103.4), spot(wide - 5, thick, 103.4), spot(wide - 5, thick + 3.4, 103.4), spot(wide - 14, thick + 3.4, 103.4), [0, 0, 1], knob);
     }

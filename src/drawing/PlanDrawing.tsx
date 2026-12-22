@@ -1,92 +1,40 @@
 "use client";
 // The room from above, drawn to scale. It knows how to be dragged but not what that means:
 // whoever shows it decides what happens to the plan.
-import { memo, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { roleOf } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
-import { isWay, leavesOf, leavesSwing, lengthOf, onWall, wallLine } from "@/room/openings";
-import { footprint, type Item, type Opening, type Plan, rectOf, type Side, sides, wallDepth } from "@/room/plan";
+import { isWay, lengthOf, onWall, wallLine } from "@/room/openings";
+import { footprint, type Item, type Opening, type Plan, rectOf, type Side, wallDepth } from "@/room/plan";
 import type { Patch } from "@/room/sun";
 import { clearWidth, type Passage } from "@/room/walk";
-import { rgb, toneOf } from "@/scene/shapes";
 import { useLocale } from "@/use-locale";
 import { Dimension } from "./Dimension";
-import { planSymbol } from "./symbols";
+import type { Choice, Grip, Hold, Tape } from "./hold";
+import { nameOf, stacked } from "./names";
+import { Drawing } from "./pieces";
 import { cm, labelSize, whole } from "./units";
+import { openingPaths, outline as path, wallPath } from "./walls";
 import "./plan.css";
 
-export type Choice = { type: "item" | "opening"; id: number };
-export type Tape = { a: Point; b: Point };
-export type Grip = Choice | { type: "tape"; end: "a" | "b" };
-
 const T = wallDepth;
-const path = (points: readonly Point[]): string => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}z`;
-
-/** The order in which pieces lie on top of each other. */
-export const stacked = (items: readonly Item[]): Item[] => {
-  const level = (item: Item) => (item.kind === "Hanging lamp" ? 1e4 : roleOf(item.kind) === "flat" ? -1 : item.h);
-  return [...items].sort((a, b) => level(a) - level(b));
-};
-
-export const nameOf = (item: Pick<Item, "name" | "kind">): string => item.name || t(item.kind);
-
-const Drawing = memo(function Drawing({ item }: { item: Pick<Item, "kind" | "w" | "d" | "h" | "color"> }) {
-  const main = rgb(item.color);
-  return planSymbol(item.kind, item.w, item.d, item.h).map(({ d, tone }, index) => {
-    const [r, g, b] = toneOf(tone, main);
-    return <path key={`${index}-${tone}`} d={d} style={{ fill: `color-mix(in srgb, rgb(${r} ${g} ${b}) var(--tint), var(--sheet))` }} />;
-  });
-});
-
-function Walls({ plan }: { plan: Plan }) {
-  return (
-    <path
-      className="plan-walls"
-      d={sides
-        .map((side) => {
-          const past = side === "top" || side === "bottom" ? T : 0;
-          const cuts = plan.openings.filter((one) => one.side === side).sort((a, b) => a.at - b.at);
-          const out: string[] = [];
-          let from = -past;
-          for (const next of [...cuts, null]) {
-            const to = next ? next.at : lengthOf(plan, side) + past;
-            if (to > from) out.push(path([onWall(plan, side, from, 0), onWall(plan, side, to, 0), onWall(plan, side, to, -T), onWall(plan, side, from, -T)]));
-            if (next) from = next.at + next.w;
-          }
-          return out.join("");
-        })
-        .join("")}
-    />
-  );
-}
+/** For parts of a drawing that would only be numbers without a meaning when read aloud. */
+const silent = { "aria-hidden": true } as const;
 
 /** A door or a window with the way its leaves turn. */
 function OpeningMark({ opening, plan }: { opening: Opening; plan: Plan }) {
-  const { side, at, w, kind, swing } = opening;
-  const p = (far: number, deep: number) => onWall(plan, side, far, deep);
-  const line = (a: Point, b: Point) => `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
-  const count = leavesOf(opening);
-  const glass = kind === "Window" || kind === "Glass door";
-  const leaves = leavesSwing(opening, plan, swing === "in" ? 1 : swing === "out" ? -1 : 0);
+  const { gap, lines, leaves } = openingPaths(opening, plan);
   return (
     <>
-      <path className="plan-gap" d={path([p(at, 0), p(at + w, 0), p(at + w, -T), p(at, -T)])} />
-      {glass ? (
-        <path className="plan-glass" d={`${line(p(at, -T * 0.35), p(at + w, -T * 0.35))}${line(p(at, -T * 0.65), p(at + w, -T * 0.65))}${Array.from({ length: count + 1 }, (_, i) => line(p(at + (i * w) / count, 0), p(at + (i * w) / count, -T))).join("")}`} />
-      ) : (
-        <path className="plan-glass" strokeDasharray={kind === "Doorway" ? "6 5" : undefined} d={`${line(p(at, 0), p(at + w, 0))}${line(p(at, -T), p(at + w, -T))}`} />
-      )}
-      {leaves.map(({ hinge, radius, closed, open }) => {
-        // The sweep of the arc depends on which way round the leaf turns.
-        const turn = (closed[0] - hinge[0]) * (open[1] - hinge[1]) - (closed[1] - hinge[1]) * (open[0] - hinge[0]) > 0 ? 1 : 0;
-        return (
-          <g key={`${hinge[0]} ${hinge[1]}`} className={isWay(kind) ? "plan-leaf" : "plan-leaf window"}>
-            <path d={`M${closed[0]} ${closed[1]}A${radius} ${radius} 0 0 ${turn} ${open[0]} ${open[1]}`} />
-            <path className="leaf" d={line(hinge, open)} />
-          </g>
-        );
-      })}
+      <path className="plan-gap" d={gap} />
+      <path className="plan-glass" strokeDasharray={opening.kind === "Doorway" ? "6 5" : undefined} d={lines} />
+      {leaves.map(({ key, arc, leaf }) => (
+        <g key={key} className={isWay(opening.kind) ? "plan-leaf" : "plan-leaf window"}>
+          <path d={arc} />
+          <path className="leaf" d={leaf} />
+        </g>
+      ))}
     </>
   );
 }
@@ -106,17 +54,14 @@ type Props = {
   /** Dimension lines of the whole room and of the selected piece. */
   measures?: boolean;
   /** Without this the drawing is a picture. */
-  hold?: {
-    choose: (choice: Choice | null) => void;
-    drag: (grip: Grip, x: number, y: number, from: Point) => void;
-    drop: () => void;
-    key?: (event: React.KeyboardEvent, choice: Choice) => void;
-  };
+  hold?: Hold;
+  /** Where somebody stands in the room, and which way they look. */
+  stand?: { x: number; y: number; turn: number } | null;
   title: string;
   className?: string;
 };
 
-export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = null, ways = [], tape = null, labels = true, measures = false, hold, title, className = "" }: Props) {
+export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = null, ways = [], tape = null, labels = true, measures = false, hold, stand = null, title, className = "" }: Props) {
   useLocale();
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
@@ -184,8 +129,9 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
   };
 
   const interactive = Boolean(hold);
+  const reachable = Boolean(hold?.key);
   const button = (one: Choice, name: string) =>
-    interactive
+    reachable
       ? {
           role: "button",
           tabIndex: 0,
@@ -204,7 +150,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
       viewBox={`${-m} ${-m} ${plan.w + 2 * m} ${plan.d + 2 * m}`}
       width={(plan.w + 2 * m) * scale}
       height={(plan.d + 2 * m) * scale}
-      role={interactive ? "group" : "img"}
+      role={reachable ? "group" : "img"}
       aria-label={title}
       onPointerDown={press}
     >
@@ -228,7 +174,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         .map((one) => (
           <path key={one.key} d={path(one.area)} fill={`url(#${id}hatch)`} className="plan-mark" />
         ))}
-      <Walls plan={plan} />
+      <path className="plan-walls" d={wallPath(plan)} />
       {plan.openings.map((opening) => (
         <g key={opening.id} data-grip={interactive ? `opening ${opening.id}` : undefined} className={`plan-opening ${choice?.type === "opening" && choice.id === opening.id ? "chosen" : ""}`} {...button({ type: "opening", id: opening.id }, `${t(opening.kind)}, ${cm(opening.w)}`)}>
           <OpeningMark opening={opening} plan={plan} />
@@ -239,12 +185,13 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         const f = footprint(item);
         const name = nameOf(item);
         const size = Math.min(15 * unit, labelSize(name, f.w, f.d));
-        const readable = labels && size * scale >= 8.5;
+        // A lamp that hangs over a table would only cover its name.
+        const readable = labels && item.kind !== "Hanging lamp" && size * scale >= 8.5;
         // Names run along the longer side when they only fit that way.
-        const along = labels && !readable && f.d > f.w ? Math.min(15 * unit, labelSize(name, f.d, f.w)) : 0;
+        const along = labels && !readable && item.kind !== "Hanging lamp" && f.d > f.w ? Math.min(15 * unit, labelSize(name, f.d, f.w)) : 0;
         const picked = chosen?.id === item.id;
         return (
-          <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
+          <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
             <g transform={`translate(${item.x + f.w / 2} ${item.y + f.d / 2}) rotate(${item.angle}) translate(${-item.w / 2} ${-item.d / 2})`}>
               <Drawing item={item} />
             </g>
@@ -261,13 +208,19 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         <Dimension key={one.key} from={one.from} to={one.to} text={whole(one.width)} unit={unit} className={one.width < clearWidth ? "narrow" : "wide"} />
       ))}
       {measures && (
-        <g aria-hidden="true">
+        <g {...silent}>
           <Dimension from={edge("top", 34)[0]} to={edge("top", 34)[1]} text={whole(plan.w)} unit={unit} />
           <Dimension from={edge("left", 34)[1]} to={edge("left", 34)[0]} text={whole(plan.d)} unit={unit} />
           {chosen && <Chain plan={plan} item={chosen} unit={unit} />}
         </g>
       )}
       {tape && <TapeLine tape={tape} unit={unit} hold={hold} />}
+      {stand && (
+        <g className="stand" transform={`translate(${stand.x} ${stand.y}) rotate(${stand.turn}) scale(${unit})`}>
+          <path className="stand-sight" d="M0 0L-26 -34A43 43 0 0 1 26 -34z" />
+          <circle r="7" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -315,7 +268,7 @@ function TapeLine({ tape, unit, hold }: { tape: Tape; unit: number; hold: Props[
       <path d={`M${tape.a[0]} ${tape.a[1]}L${tape.b[0]} ${tape.b[1]}`} />
       <Dimension from={tape.a} to={tape.b} text={cm(Math.round(long))} unit={unit} />
       {(["a", "b"] as const).map((end) => (
-        <g key={end} data-grip={`tape ${end}`} role="button" tabIndex={hold ? 0 : undefined} aria-label={end === "a" ? t("Start of the measuring tape") : t("End of the measuring tape")} onKeyDown={nudge(end)}>
+        <g key={end} data-grip={`tape ${end}`} {...(hold?.key ? { role: "button", tabIndex: 0, "aria-label": end === "a" ? t("Start of the measuring tape") : t("End of the measuring tape"), onKeyDown: nudge(end) } : {})}>
           <circle className="plan-hit" cx={tape[end][0]} cy={tape[end][1]} r={22 * unit} />
           <circle className="tape-end" cx={tape[end][0]} cy={tape[end][1]} r={7 * unit} />
         </g>

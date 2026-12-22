@@ -1,0 +1,611 @@
+// The journeys through RoomCraft: arranging the room on the home page, furnishing one in the
+// editor, taking it along as a file or a link, and finding it again later.
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+type Spot = readonly [x: number, y: number];
+
+const stage = (page: Page) => page.getByRole("region", { name: "Your room" });
+const panel = (page: Page) => page.getByRole("tabpanel");
+const number = (page: Page, name: string) => panel(page).getByRole("spinbutton", { name, exact: true });
+/** A piece in the large 3D view, by its number. In the lounge 4 is the armchair, 6 the shelf and 2 the sofa. */
+const inRoom = (page: Page, id: number) => page.locator(`.stage [data-piece="item ${id}"]`);
+const onPlan = (page: Page, id: number) => page.locator(`.stage [data-grip="item ${id}"]`);
+const nameOf = (page: Page) => page.getByRole("textbox", { name: "Name of the room" });
+const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+const message = (page: Page, text: string | RegExp) => page.getByRole("status").or(page.getByRole("alert")).filter({ hasText: text });
+
+/** Opens the editor and waits for its first picture. */
+async function openEditor(page: Page, address = "/editor/"): Promise<void> {
+  await page.goto(address);
+  await settle(page);
+  await expect(page.locator(".stage canvas[data-painted]").first()).toBeAttached();
+}
+
+async function middle(of: Locator): Promise<Spot> {
+  const box = await of.boundingBox();
+  if (!box) throw new Error("It is not on the page");
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+async function carry(page: Page, from: Spot, to: Spot): Promise<void> {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+}
+async function drag(page: Page, from: Spot, by: Spot): Promise<void> {
+  await carry(page, from, [from[0] + by[0], from[1] + by[1]]);
+  await page.mouse.up();
+}
+
+/** Goes on with the Tab key until something has the focus. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 80; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("The Tab key never gets there");
+}
+async function press(page: Page, key: string, times: number): Promise<void> {
+  for (let i = 0; i < times; i += 1) await page.keyboard.press(key);
+}
+
+async function download(page: Page, start: () => Promise<unknown>): Promise<{ name: string; bytes: Buffer }> {
+  const [file] = await Promise.all([page.waitForEvent("download"), start()]);
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+}
+/** Saves the room in one of the forms from the menu beside the PDF button. */
+async function saveAs(page: Page, form: string): Promise<{ name: string; bytes: Buffer }> {
+  await page.getByRole("button", { name: "More ways to save this room" }).click();
+  return download(page, () => page.locator(".menu-sheet").getByRole("button", { name: form }).click());
+}
+
+async function barriers(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return violations
+    .filter(({ impact }) => impact === "serious" || impact === "critical")
+    .map(({ id, nodes }) => `${id}: ${nodes.slice(0, 3).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
+}
+
+test.describe("on the home page", () => {
+  const open = (page: Page) => page.getByRole("link", { name: "Open this room in the editor" });
+  /** The page lets the sun move once when it opens. After that it stands still. */
+  async function arrive(page: Page): Promise<void> {
+    await page.goto("/");
+    await settle(page, 1800);
+    await expect(open(page)).toHaveAttribute("href", /#room=1/);
+  }
+
+  test("furniture can be moved, and the editor opens the room as it was left", async ({ page }) => {
+    const problems = watch(page);
+    await page.setViewportSize(sizes.desktop);
+    await arrive(page);
+    const before = (await open(page).getAttribute("href")) ?? "";
+    await drag(page, await middle(page.locator('.hero-stage [data-piece="item 4"]')), [70, 60]);
+    const left = page.locator(".measured-plan .chain text").first();
+    await expect(left).not.toHaveText("296");
+    const moved = (await left.textContent()) ?? "";
+    await expect(open(page)).not.toHaveAttribute("href", before);
+    await shoot(page, "app-home-moved");
+    await open(page).click();
+    await expect(page).toHaveURL(/\/editor\/$/);
+    await inRoom(page, 4).focus();
+    await expect(number(page, "To the left wall")).toHaveValue(moved);
+    expect(problems).toEqual([]);
+  });
+
+  test("the keyboard alone moves a chair into the way, and out of it again", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await arrive(page);
+    await tabTo(page, page.locator('.hero-stage [data-piece="item 4"]'));
+    await press(page, "ArrowLeft", 4);
+    await expect(page.locator("#hero-help")).toHaveText("Only 54 cm to walk through there. A person needs 60.");
+    await expect(page.locator(".hero-stage .mark-label")).toHaveText("54 cm");
+    await shoot(page, "app-home-narrow");
+    await press(page, "ArrowRight", 4);
+    await expect(page.locator("#hero-help")).toHaveText("Every way is wide enough. The narrowest is 63 cm.");
+  });
+
+  test("the sun on the sill moves the light on the floor", async ({ page }) => {
+    await arrive(page);
+    const light = page.locator(".measured-plan .plan-light");
+    const before = (await light.first().getAttribute("d")) ?? "";
+    await page.locator(".hero-stage").getByRole("slider", { name: "Time of day" }).focus();
+    await press(page, "ArrowLeft", 12);
+    await expect(page.locator(".sun-rail output")).toHaveText("14:50");
+    await expect(light.first()).not.toHaveAttribute("d", before);
+    await page.keyboard.press("End");
+    await expect(page.locator(".sun-rail output")).toHaveText("22:00");
+    await expect(light).toHaveCount(0);
+    await shoot(page, "app-home-evening");
+  });
+});
+
+test.describe("in the editor", () => {
+  test("a piece is moved with the mouse, the step taken back and done again", async ({ page }) => {
+    const problems = watch(page);
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    const [left, upper] = [number(page, "To the left wall"), number(page, "To the upper wall")];
+    await expect(left).toHaveValue("296");
+    await shoot(page, "app-editor");
+    await drag(page, await middle(inRoom(page, 4)), [-60, 50]);
+    await expect(left).not.toHaveValue("296");
+    const moved = [await left.inputValue(), await upper.inputValue()];
+    await shoot(page, "app-moved");
+    const bar = page.locator(".bar");
+    await bar.getByRole("button", { name: "Undo" }).click();
+    await expect(left).toHaveValue("296");
+    await expect(upper).toHaveValue("156");
+    await bar.getByRole("button", { name: "Redo" }).click();
+    await expect(left).toHaveValue(moved[0]);
+    await expect(upper).toHaveValue(moved[1]);
+    expect(problems).toEqual([]);
+  });
+
+  test("the whole way works without a mouse", async ({ page }) => {
+    await openEditor(page);
+    await tabTo(page, inRoom(page, 4));
+    await press(page, "ArrowRight", 3);
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(number(page, "To the left wall")).toHaveValue("299");
+    await expect(number(page, "To the upper wall")).toHaveValue("166");
+    const outline = (await inRoom(page, 4).getAttribute("points")) ?? "";
+    await page.keyboard.press("r");
+    await expect(inRoom(page, 4)).not.toHaveAttribute("points", outline);
+    await page.keyboard.press("Delete");
+    await expect(inRoom(page, 4)).toHaveCount(0);
+    await expect(panel(page).getByRole("heading", { name: "Nothing is selected" })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(inRoom(page, 4)).toHaveCount(1);
+    // The same for the time of day, the view and the way out.
+    await page.getByRole("slider", { name: "Time of day" }).focus();
+    await press(page, "ArrowRight", 2);
+    await expect(page.locator(".sill-time")).toHaveValue("16:00");
+    await page.locator("body").press("v");
+    await expect(page.getByRole("radio", { name: "Plan" })).toBeChecked();
+    const file = await download(page, () => page.keyboard.press("ControlOrMeta+s"));
+    expect(file.name).toBe("Lounge.pdf");
+  });
+
+  test("typed sizes count when the typing stops, and stay possible", async ({ page }) => {
+    await openEditor(page);
+    const width = number(page, "Width");
+    await width.press("ControlOrMeta+a");
+    await width.pressSequentially("120");
+    await expect(page.locator(".stage-foot")).toContainText("120 × 86 × 78 cm");
+    await expect(width).toHaveValue("120");
+    // One step back, not three.
+    await page.locator(".bar").getByRole("button", { name: "Undo" }).click();
+    await expect(width).toHaveValue("85");
+    await width.fill("5");
+    await width.press("Enter");
+    await expect(width).toHaveValue("10");
+    await width.fill("99999");
+    await width.press("Enter");
+    // The chair is turned, so its width runs along the depth of the room.
+    await expect(width).toHaveValue("440");
+  });
+
+  test("furniture comes from the row below, with a click or by carrying it in", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    const row = page.getByRole("toolbar", { name: "Pieces to add" });
+    await row.getByRole("button", { name: "Side table" }).click();
+    await expect(panel(page).getByRole("heading", { name: "Side table" })).toBeVisible();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(12);
+
+    const plant = row.locator('[data-kind="Plant"]');
+    await plant.scrollIntoViewIfNeeded();
+    await carry(page, await middle(plant), await middle(stage(page)));
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(13);
+    await shoot(page, "app-carry");
+    await page.mouse.up();
+    await expect(panel(page).getByRole("heading", { name: "Plant" })).toBeVisible();
+    await page.locator(".bar").getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(12);
+
+    // Let go outside the room, it stays in the shop.
+    await carry(page, await middle(plant), await middle(page.locator(".bar-title")));
+    await expect(page.locator(".ghost")).toBeVisible();
+    await page.mouse.up();
+    await expect(page.locator(".ghost")).toBeHidden();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(12);
+  });
+
+  test("a piece of one's own has a name, a size and a colour", async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole("button", { name: "Your own piece" }).click();
+    const name = panel(page).getByRole("textbox", { name: "Name" });
+    await expect(name).toBeFocused();
+    await page.keyboard.type("Aquarium");
+    await number(page, "Width").fill("90");
+    await number(page, "Height").fill("140");
+    await panel(page).getByRole("radio").nth(2).check();
+    await openTab(page, "List");
+    await expect(panel(page).getByRole("listitem").filter({ hasText: "Aquarium" })).toContainText("90 × 60 × 140 cm");
+  });
+
+  test("doors turn, and say who stands in their way", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    const note = page.locator(".note");
+    await expect(note).toContainText("Nothing is in the way. The narrowest way is 63 cm wide.");
+    await openTab(page, "Room");
+    await shoot(page, "app-room-tab");
+    await panel(page).getByRole("button", { name: /^Door/ }).click();
+    await expect(number(page, "To the upper wall")).toHaveValue("335");
+    // The panel follows what is selected when it shows the piece.
+    await shoot(page, "app-door");
+    await inRoom(page, 6).focus();
+    await number(page, "To the upper wall").fill("320");
+    await expect(note).toContainText("Shelf stands in the way of a door.");
+    await shoot(page, "app-blocked");
+    await page.locator('.stage [data-piece="opening 3"]').focus();
+    await panel(page).getByRole("radio", { name: "Outwards" }).check();
+    await expect(note).not.toContainText("in the way of a door");
+  });
+
+  test("on the plan a door slides along its wall and a tape measures the floor", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await page.getByRole("button", { name: "Show the plan large" }).click();
+    await expect(stage(page).getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeVisible();
+    await onPlan(page, 4).focus();
+    await shoot(page, "app-plan");
+    await drag(page, await middle(page.locator('.stage [data-grip="opening 3"] .plan-hit')), [0, -40]);
+    const at = Number(await number(page, "To the upper wall").inputValue());
+    expect(at).toBeGreaterThan(270);
+    expect(at).toBeLessThan(320);
+
+    await stage(page).getByRole("button", { name: "Measure", exact: true }).click();
+    await expect(page.locator(".tape")).toContainText("288 cm");
+    await stage(page).getByRole("button", { name: "End of the measuring tape" }).focus();
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(page.locator(".tape")).toContainText("298 cm");
+    await stage(page).getByRole("button", { name: "Walkways", exact: true }).click();
+    await expect(page.locator(".stage .dimension.wide").first()).toBeVisible();
+    await shoot(page, "app-plan-measured");
+    await drag(page, await middle(stage(page).getByRole("button", { name: "Start of the measuring tape" })), [60, 60]);
+    await expect(page.locator(".tape")).not.toContainText("298 cm");
+  });
+
+  test("one can walk through the room", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page, "/editor/#start=Kitchen");
+    await expect(page).toHaveURL(/\/editor\/$/);
+    await expect(nameOf(page)).toHaveValue("Kitchen");
+    await expect(page.getByRole("radio", { name: "Walk in" })).toBeChecked();
+    await settle(page, 600);
+    await shoot(page, "app-inside");
+    const place = page.locator(".second .stand");
+    const stood = async () => (await place.getAttribute("transform")) ?? "";
+    let before = await stood();
+    await page.getByRole("button", { name: "Step forwards" }).click();
+    await expect(place).not.toHaveAttribute("transform", before);
+    before = await stood();
+    await page.getByRole("button", { name: "Turn left" }).click();
+    await expect(place).not.toHaveAttribute("transform", before);
+    before = await stood();
+    // A tap on the floor in front of one's feet.
+    const box = await stage(page).boundingBox();
+    if (!box) throw new Error("No stage");
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.97 - 60);
+    await expect(place).not.toHaveAttribute("transform", before);
+  });
+
+  test("the sun follows the day, the city and the way the room faces", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await openTab(page, "Sun");
+    await shoot(page, "app-sun-tab");
+    await panel(page).getByRole("combobox", { name: "Nearest city" }).selectOption("Europe/Oslo");
+    await panel(page).getByRole("button", { name: "Longest day" }).click();
+    await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(/^Sun from 3:5\d to 22:4\d$/);
+    await expect(page.locator(".sill-date")).toHaveText("21 June");
+    await expect(panel(page).getByText("The upper wall faces south.")).toBeVisible();
+    await number(page, "North, clockwise from the top of the plan").fill("0");
+    await expect(panel(page).getByText("The upper wall faces north.")).toBeVisible();
+    // The clock runs by itself until somebody stops it.
+    const time = page.locator(".sill-time");
+    const before = await time.inputValue();
+    await page.getByRole("button", { name: "Play the day" }).click();
+    await expect(time).not.toHaveValue(before);
+    await page.getByRole("button", { name: "Stop the day" }).click();
+    const stopped = await time.inputValue();
+    await page.waitForTimeout(300);
+    await expect(time).toHaveValue(stopped);
+  });
+
+  test("two layouts of one room can be compared, and one of them kept", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await page.getByRole("button", { name: "Try a second layout" }).click();
+    await expect(page.getByRole("radio", { name: "Layout B" })).toBeChecked();
+    await inRoom(page, 2).focus();
+    await page.keyboard.press("Delete");
+    await page.getByRole("button", { name: "Compare" }).click();
+    const [a, b] = ["A", "B"].map((letter) => page.getByRole("region", { name: `Layout ${letter}` }));
+    await expect(a).toContainText("11");
+    await expect(b).toContainText("10");
+    await expect(b.locator("canvas[data-painted]")).toBeAttached();
+    await shoot(page, "app-compare");
+    await b.getByRole("button", { name: "Keep only layout B" }).click();
+    await expect(message(page, "Kept layout B")).toBeVisible();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(10);
+    await message(page, "Kept layout B").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("radio", { name: "Layout A" })).toBeVisible();
+  });
+
+  test("the work is there again after a reload", async ({ page }) => {
+    await openEditor(page);
+    await number(page, "To the left wall").fill("320");
+    await expect(page.locator(".kept")).toContainText("Kept on this device");
+    await page.reload();
+    await settle(page);
+    await inRoom(page, 4).focus();
+    await expect(number(page, "To the left wall")).toHaveValue("320");
+  });
+
+  test("another room is opened, and the one before stays on the shelf", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await nameOf(page).fill("Grandma’s lounge");
+    const rooms = page.getByRole("dialog", { name: "Rooms" });
+    const button = page.getByRole("button", { name: "Rooms", exact: true });
+    await button.click();
+    await expect(rooms.getByText("No other rooms yet.")).toBeVisible();
+    await shoot(page, "app-rooms");
+    await rooms.getByRole("button", { name: /Bathroom/ }).click();
+    await expect(rooms).toBeHidden();
+    await expect(nameOf(page)).toHaveValue("Bathroom");
+    await button.click();
+    const kept = rooms.getByRole("button", { name: /Floor plan.*Grandma’s lounge/ });
+    await rooms.getByRole("button", { name: "Remove Grandma’s lounge from this device" }).click();
+    await expect(kept).toHaveCount(0);
+    await message(page, "Removed Grandma’s lounge").getByRole("button", { name: "Undo" }).click();
+    await kept.click();
+    await expect(nameOf(page)).toHaveValue("Grandma’s lounge");
+  });
+});
+
+test.describe("what leaves the editor", () => {
+  test("a PDF with the plan to scale, the list and a view", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    const { name, bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    expect(name).toBe("Lounge.pdf");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const pdf = await PDFDocument.load(new Uint8Array(bytes));
+    expect(pdf.getTitle()).toBe("Lounge");
+    expect(pdf.getPageCount()).toBe(2);
+    const { width, height } = pdf.getPage(0).getSize();
+    expect([Math.round(width), Math.round(height)]).toEqual([842, 595]);
+    const pictures = pdf.context.enumerateIndirectObjects().flatMap(([, one]) => (one instanceof PDFRawStream && one.dict.get(PDFName.of("Subtype")) === PDFName.of("Image") ? [String(one.dict.get(PDFName.of("Width")))] : []));
+    expect(pictures).toEqual(["1920"]);
+    await expect(message(page, "Saved Lounge.pdf")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("a picture, a 3D model and a shopping list", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await page.getByRole("button", { name: "More ways to save this room" }).click();
+    await shoot(page, "app-save-menu");
+    await page.keyboard.press("Escape");
+
+    const picture = await saveAs(page, "Picture");
+    expect(picture.name).toBe("Lounge.png");
+    expect(picture.bytes.subarray(1, 4).toString()).toBe("PNG");
+    expect([picture.bytes.readUInt32BE(16), picture.bytes.readUInt32BE(20)]).toEqual([2400, 1500]);
+    // An empty picture would be a few kilobytes.
+    expect(picture.bytes.length).toBeGreaterThan(200_000);
+
+    const model = await saveAs(page, "3D model");
+    expect(model.name).toBe("Lounge.glb");
+    expect(model.bytes.subarray(0, 4).toString()).toBe("glTF");
+    expect(model.bytes.readUInt32LE(8)).toBe(model.bytes.length);
+    expect(model.bytes.toString("utf8", 20, 20 + model.bytes.readUInt32LE(12))).toContain('"Armchair"');
+
+    const list = await saveAs(page, "Shopping list");
+    expect(list.name).toBe("Lounge.csv");
+    const lines = list.bytes.toString("utf8").replace("\uFEFF", "").trim().split("\r\n");
+    expect(lines[0]).toBe("Piece,Count,Width (cm),Depth (cm),Height (cm),Colour,Already there");
+    expect(lines).toHaveLength(10);
+    expect(lines.some((line) => /^Sofa,1,215,92,80,.+,no$/.test(line))).toBe(true);
+    expect(lines.some((line) => line.startsWith("Chair,3,"))).toBe(true);
+  });
+
+  test("a room file that opens again", async ({ page }) => {
+    await openEditor(page);
+    const file = await saveAs(page, "Room file");
+    expect(file.name).toBe("Lounge.room.json");
+    expect(JSON.parse(file.bytes.toString("utf8"))).toMatchObject({ format: "roomcraft", title: "Lounge" });
+    await inRoom(page, 2).focus();
+    await page.keyboard.press("Delete");
+    await expect(inRoom(page, 2)).toHaveCount(0);
+    await page.locator('input[type="file"]').setInputFiles({ name: file.name, mimeType: "application/json", buffer: file.bytes });
+    await expect(inRoom(page, 2)).toHaveCount(1);
+  });
+
+  test("a link that carries the room to somebody else", async ({ page, browser }) => {
+    await openEditor(page);
+    await nameOf(page).fill("Attic");
+    await number(page, "To the left wall").fill("310");
+    await page.getByRole("button", { name: "Copy link" }).click();
+    await expect(message(page, "Copied the link")).toBeVisible();
+    const address = await page.evaluate(() => navigator.clipboard.readText());
+    expect(address).toMatch(/\/editor\/#room=1[\w-]+$/);
+    const elsewhere = await browser.newContext();
+    const friend = await elsewhere.newPage();
+    await openEditor(friend, address);
+    await expect(nameOf(friend)).toHaveValue("Attic");
+    await expect(friend).toHaveURL(/\/editor\/$/);
+    await inRoom(friend, 4).focus();
+    await expect(number(friend, "To the left wall")).toHaveValue("310");
+    await elsewhere.close();
+  });
+});
+
+test.describe("when something goes wrong", () => {
+  test("a file or a link that can't be opened says why, and the room stays", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await page.locator('input[type="file"]').setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"title":"Shopping"}') });
+    await expect(message(page, "notes.json can’t be opened")).toBeVisible();
+    await shoot(page, "app-error");
+    await expect(inRoom(page, 2)).toHaveCount(1);
+    await page.goto("/editor/#room=1damaged");
+    await expect(message(page, "The room in this link can’t be opened")).toBeVisible();
+    await expect(nameOf(page)).toHaveValue("Lounge");
+  });
+
+  test("the plan and the PDF work in a browser without 3D", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
+        return type === "webgl2" ? null : get.call(this, type as "2d", options as CanvasRenderingContext2DSettings);
+      } as typeof get;
+    });
+    await page.goto("/editor/");
+    await settle(page);
+    await expect(stage(page).getByText("This browser can’t draw in 3D.")).toBeVisible();
+    await shoot(page, "app-no-3d");
+    await page.getByText("Plan", { exact: true }).click();
+    await onPlan(page, 4).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(number(page, "To the left wall")).toHaveValue("297");
+    const { bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    expect((await PDFDocument.load(new Uint8Array(bytes))).getPageCount()).toBe(1);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+
+  /** A finger that goes from one place to another. */
+  async function swipe(page: Page, from: Spot, by: Spot): Promise<void> {
+    const hand = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: Spot) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    await touch("touchStart", from);
+    for (let i = 1; i <= 8; i += 1) await touch("touchMove", [from[0] + (by[0] * i) / 8, from[1] + (by[1] * i) / 8]);
+    await touch("touchEnd");
+    await hand.detach();
+  }
+
+  test("a finger moves furniture on the home page and still scrolls it", async ({ page }) => {
+    await page.goto("/");
+    await settle(page, 1800);
+    const left = page.locator(".measured-plan .chain text").first();
+    const chair = page.locator('.hero-stage [data-piece="item 4"]');
+    await chair.scrollIntoViewIfNeeded();
+    await swipe(page, await middle(chair), [40, 30]);
+    await expect(left).not.toHaveText("296");
+    await shoot(page, "app-phone-home-moved");
+    const top = await page.evaluate(() => window.scrollY);
+    const box = await page.locator(".hero-stage").boundingBox();
+    if (!box) throw new Error("No room");
+    // Beside the furniture the finger scrolls.
+    await swipe(page, [box.x + box.width * 0.5, box.y + 130], [0, -110]);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(top + 40);
+  });
+
+  test("a room is furnished, taken along and found again", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    expect(await overflow(page)).toEqual([]);
+    await openTab(page, "Add");
+    await shoot(page, "app-phone-add");
+    await page.getByRole("toolbar", { name: "Pieces to add" }).getByRole("button", { name: "Side table" }).tap();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(12);
+    await page.locator(".bar").getByRole("button", { name: "Undo" }).tap();
+    await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(11);
+
+    await openTab(page, "Piece");
+    await swipe(page, await middle(inRoom(page, 4)), [30, 20]);
+    await expect(number(page, "To the left wall")).not.toHaveValue("296");
+    const moved = await number(page, "To the left wall").inputValue();
+    await shoot(page, "app-phone-piece");
+    for (const name of ["Room", "Sun", "List"]) {
+      await openTab(page, name);
+      await settle(page, 400);
+      await shoot(page, `app-phone-${name.toLowerCase()}`);
+    }
+    const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).tap());
+    expect(file.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    await expect(page.locator(".kept")).toContainText("Kept on this device");
+    await page.reload();
+    await settle(page);
+    await inRoom(page, 4).focus();
+    await openTab(page, "Piece");
+    await expect(number(page, "To the left wall")).toHaveValue(moved);
+    expect(problems).toEqual([]);
+  });
+
+  test("the plan and the room change places with a tap", async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole("button", { name: "Show the plan large" }).tap();
+    await expect(stage(page).getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeVisible();
+    await settle(page, 400);
+    await shoot(page, "app-phone-plan");
+    await page.getByRole("button", { name: "Show the room large" }).tap();
+    await expect(page.getByRole("radio", { name: "Room" })).toBeChecked();
+  });
+});
+
+for (const theme of ["light", "dark"] as const)
+  test(`every state of the editor is accessible in ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(sizes.desktop);
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await openEditor(page);
+    const found: Record<string, string[]> = {};
+    const look = async (state: string) => {
+      await settle(page, 350);
+      if (theme === "dark") await shoot(page, `app-dark-${state}`);
+      const serious = await barriers(page);
+      if (serious.length) found[state] = serious;
+    };
+    for (const name of ["Room", "Sun", "List"]) {
+      await openTab(page, name);
+      await look(`tab-${name.toLowerCase()}`);
+    }
+    // A shelf in front of the door and a chair on the table, so that there is something to complain about.
+    await inRoom(page, 6).focus();
+    await number(page, "To the upper wall").fill("320");
+    await inRoom(page, 4).focus();
+    await number(page, "To the left wall").fill("180");
+    await page.locator(".note-more").click();
+    await look("findings");
+    await page.keyboard.press("Escape");
+    await page.locator("body").press("v");
+    await look("plan");
+    await page.getByText("Walk in", { exact: true }).click();
+    await look("inside");
+    await page.getByRole("button", { name: "Try a second layout" }).click();
+    await page.getByRole("button", { name: "Compare" }).click();
+    await look("compare");
+    await page.getByRole("button", { name: "Rooms", exact: true }).click();
+    await look("rooms");
+    expect(found).toEqual({});
+  });
+
+for (const [name, width, height] of [
+  ["small-phone", 360, 740],
+  ["small-tablet", 768, 1024],
+  ["small-laptop", 1024, 700],
+] as const)
+  test(`fits a ${name.replace("-", " ")}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const address of ["/", "/editor/"]) {
+      await page.goto(address);
+      await settle(page, 1500);
+      expect(await overflow(page), address).toEqual([]);
+      await shoot(page, `app-${name}${address === "/" ? "-home" : "-editor"}`);
+    }
+  });
