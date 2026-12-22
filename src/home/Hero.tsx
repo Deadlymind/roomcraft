@@ -43,6 +43,13 @@ function fits(block: HTMLElement, { width, height, lamp }: Place): boolean {
   });
 }
 
+/** The editor with this room in it. */
+const addressOf = (state: { doc: Doc; time: number }): Promise<string> =>
+  toHash(state).then(
+    (hash) => `/editor/#${hash}`,
+    () => "/editor/",
+  );
+
 type Props = { doc: Doc; time: number; setTime: (time: number) => void; hold: Hold; chosen: Choice | null; touched: boolean };
 
 export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
@@ -69,13 +76,14 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
     const lamp = planOf(homeRoom()).items.find((one) => one.kind === "Floor lamp");
     if (!camera || tall || !lamp) return null;
     const left = Math.max(24, project(camera, [0, 0, 0])[0] + 24);
-    const [window] = project(camera, [glass.at, 0, 0]);
-    const [side, top] = project(camera, [lamp.x, lamp.y, lamp.h]);
+    const [pane] = project(camera, [glass.at, 0, 0]);
+    // The lamp with the brightest part of its light, in which pale letters would vanish
+    const [side, top] = project(camera, [lamp.x - 14, lamp.y, lamp.h + 42]);
     const [, below] = project(camera, [0, 30, 82]);
-    const beside = side - left - 14;
+    const beside = side - left;
     // From right to left the lines start at the far end, so there they all keep away from the lamp.
     const rtl = locale !== "en" && document.documentElement.dir === "rtl";
-    return { left, width: rtl ? beside : Math.max(beside, window - left - 26), height: below - inset - 26, lamp: { left: beside + 1, top: top - inset - 10 } };
+    return { left, width: rtl ? beside : Math.max(beside, pane - left - 26), height: below - inset - 26, lamp: { left: beside + 1, top: top - inset } };
   }, [camera, tall, glass, locale]);
 
   const words = useRef<HTMLDivElement>(null);
@@ -89,15 +97,18 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
     }
   }, [place, locale]);
 
-  const [address, setAddress] = useState("/editor/");
+  const state = useMemo(() => ({ doc, time: Math.round(time) }), [doc, time]);
+  const [address, setAddress] = useState<{ of: typeof state | null; href: string }>({ of: null, href: "/editor/" });
   useEffect(() => {
-    const wait = setTimeout(() => {
-      toHash({ doc, time: Math.round(time) })
-        .then((hash) => setAddress(`/editor/#${hash}`))
-        .catch(() => setAddress("/editor/"));
-    }, 250);
+    const wait = setTimeout(() => void addressOf(state).then((href) => setAddress({ of: state, href })), 250);
     return () => clearTimeout(wait);
-  }, [doc, time]);
+  }, [state]);
+  /** Somebody who clicks right after a change takes that change along. */
+  const follow = (event: React.MouseEvent) => {
+    if (address.of === state || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void addressOf(state).then((href) => window.location.assign(href));
+  };
 
   const sill = useMemo(() => {
     if (!camera) return null;
@@ -126,8 +137,8 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
     <section className={`hero ${light}`} aria-labelledby="hero-title">
       <div className="hero-words" ref={words} style={place ? { left: place.left, width: place.width } : undefined}>
         <h1 id="hero-title">Plan a room and watch the sun cross it.</h1>
-        <p>Furniture to scale, and light where it would really fall.</p>
-        <a className="btn solid" href={address}>
+        <p style={place ? { maxWidth: place.lamp.left } : undefined}>Furniture to scale, and light where it would really fall.</p>
+        <a className="btn solid" href={address.href} onClick={follow}>
           Open this room in the editor
         </a>
       </div>
@@ -154,13 +165,18 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
         {sill && <SunRail box={sill} sky={doc.sky} time={time} range={dayRange} onTime={setTime} dark={light === "evening" && !tall} corner={tall} />}
       </div>
       <p className={`hero-foot ${narrow.length ? "warns" : ""}`} id="hero-help" data-user-content="" aria-live="polite">
-        {narrow.length
-          ? t("Only {width} cm to walk through there. A person needs {clear}.", { width: whole(narrow[0].width), clear: clearWidth })
-          : touched && passages.length
-            ? t("Every way is wide enough. The narrowest is {width} cm.", { width: whole(passages[0].width) })
-            : flat
-              ? t("Further down is the plan of this room, where every piece can be dragged.")
-              : t("Drag any piece, or pick one with the Tab key and use the arrows. Then move the sun along the sill.")}
+        {narrow.length ? (
+          t("Only {width} cm to walk through there. A person needs {clear}.", { width: whole(narrow[0].width), clear: clearWidth })
+        ) : touched && passages.length ? (
+          t("Every way is wide enough. The narrowest is {width} cm.", { width: whole(passages[0].width) })
+        ) : flat ? (
+          t("Further down is the plan of this room, where every piece can be dragged.")
+        ) : (
+          <>
+            <span className="for-mouse">{t("Drag any piece, or pick one with the Tab key and use the arrows. Then move the sun along the sill.")}</span>
+            <span className="for-finger">{t("Drag any piece with your finger. Then move the sun along the wall.")}</span>
+          </>
+        )}
       </p>
     </section>
   );

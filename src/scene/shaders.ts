@@ -372,8 +372,9 @@ void main() {
     if (kind == 6) alpha = 0.28;
   }
 
-  // Everything keeps its own colour up to a point; what is brighter rolls off softly.
-  vec3 soft = 0.72 + 0.28 * (1.0 - exp(-(col - 0.72) / 0.28));
+  // Everything keeps its own colour up to a point. What is brighter rolls off softly, towards the white of sunlight and not that of paper.
+  vec3 brightest = kind == 3 ? vec3(1.0) : vec3(1.0, 0.955, 0.86);
+  vec3 soft = 0.72 + (brightest - 0.72) * (1.0 - exp(-(col - 0.72) / (brightest - 0.72)));
   col = mix(col, soft, step(0.72, col));
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   alpha *= uSolid;

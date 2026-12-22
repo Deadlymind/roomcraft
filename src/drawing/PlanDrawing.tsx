@@ -13,15 +13,19 @@ import { useLocale } from "@/use-locale";
 import { type Around, around, type Measures } from "./around";
 import { Dimension } from "./Dimension";
 import type { Choice, Grip, Hold, Tape } from "./hold";
+import { labelOf } from "./labels";
 import { nameOf, stacked } from "./names";
 import { Drawing } from "./pieces";
-import { cm, labelSize, whole } from "./units";
+import { cm, whole } from "./units";
 import { openingPaths, outline as path, wallPath } from "./walls";
 import "./plan.css";
 
 const T = wallDepth;
 /** For parts of a drawing that would only be numbers without a meaning when read aloud. */
 const silent = { "aria-hidden": true } as const;
+
+/** A lamp that hangs over a table would only cover its name, walls have none, and one sees what a plant is. */
+const isNamed = ({ kind, name }: Item): boolean => kind !== "Hanging lamp" && kind !== "Wall block" && (kind !== "Plant" || Boolean(name));
 
 /** A door or a window with the way its leaves turn. */
 function OpeningMark({ opening, plan }: { opening: Opening; plan: Plan }) {
@@ -71,6 +75,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
   const [left, top] = [T + space.left.margin * unit, T + space.top.margin * unit];
   const [wide, tall] = [plan.w + left + T + space.right.margin * unit, plan.d + top + T + space.bottom.margin * unit];
   const chosen = choice?.type === "item" ? plan.items.find((one) => one.id === choice.id) : undefined;
+  const pile = stacked(plan.items);
 
   const at = (event: { clientX: number; clientY: number }): Point => {
     const matrix = svg.current?.getScreenCTM();
@@ -171,15 +176,10 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
           {interactive && <path className="plan-hit" d={path([onWall(plan, opening.side, opening.at, 14), onWall(plan, opening.side, opening.at + opening.w, 14), onWall(plan, opening.side, opening.at + opening.w, -T - 8), onWall(plan, opening.side, opening.at, -T - 8)])} />}
         </g>
       ))}
-      {stacked(plan.items).map((item) => {
+      {pile.map((item, index) => {
         const f = footprint(item);
         const name = nameOf(item);
-        const size = Math.min(15 * unit, labelSize(name, f.w, f.d));
-        // A lamp that hangs over a table would only cover its name, and walls have none.
-        const named = labels && item.kind !== "Hanging lamp" && item.kind !== "Wall block";
-        const readable = named && size * scale >= 8.5;
-        // Names run along the longer side when they only fit that way.
-        const along = named && !readable && f.d > f.w ? Math.min(15 * unit, labelSize(name, f.d, f.w)) : 0;
+        const label = labels && isNamed(item) ? labelOf(name, item, pile.slice(index + 1), 15 * unit, 8.5 * unit) : null;
         const picked = chosen?.id === item.id;
         return (
           <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
@@ -187,8 +187,8 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
               <Drawing item={item} />
             </g>
             <rect className="plan-hit" x={item.x} y={item.y} width={f.w} height={f.d} />
-            {(readable || along * scale >= 8.5) && (
-              <text x={item.x + f.w / 2} y={item.y + f.d / 2} fontSize={readable ? size : along} transform={readable ? undefined : `rotate(-90 ${item.x + f.w / 2} ${item.y + f.d / 2})`} textAnchor="middle" dominantBaseline="central">
+            {label && (
+              <text x={label.x} y={label.y} fontSize={label.size} transform={label.turn ? `rotate(${label.turn} ${label.x} ${label.y})` : undefined} textAnchor="middle" dominantBaseline="central">
                 {name}
               </text>
             )}

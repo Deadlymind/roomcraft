@@ -29,7 +29,7 @@ function Half({ doc, at, sun, look, onEdit, onKeep }: Props & { at: number }) {
   const letter = at ? "B" : "A";
   const [narrowest] = found.passages;
   const facts: [string, string][] = [
-    [t("Free to walk on"), area(found.free)],
+    [t("Free floor"), area(found.free)],
     [t("Narrowest way"), narrowest ? cm(Math.round(narrowest.width)) : t("None")],
     [t("Pieces"), whole(plan.items.length)],
     [t("To check"), found.checks.length ? plural(found.checks.length, "{count} thing", "{count} things") : t("Nothing")],

@@ -17,7 +17,7 @@ function Thumbnail({ doc }: { doc: Doc }) {
   const plan = useMemo(() => planOf(doc), [doc]);
   return (
     <span className="room-thumb">
-      <PlanDrawing plan={plan} scale={scaleFor(plan, 196, 132, "none")} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
+      <PlanDrawing plan={plan} scale={scaleFor(plan, 244, 156, "none")} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
     </span>
   );
 }

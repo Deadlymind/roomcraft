@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { numbered } from "@/drawing/names";
-import { labelSize, sizes } from "@/drawing/units";
+import { labelOf, labelSize } from "@/drawing/labels";
+import { numbered, stacked } from "@/drawing/names";
+import { sizes } from "@/drawing/units";
 import { measure } from "@/drawing/walls";
+import { meets } from "@/room/geometry";
 import { listOf } from "@/room/list";
-import { piece, type Plan, planOf } from "@/room/plan";
-import { sample } from "@/room/samples";
+import { piece, type Plan, planOf, rectOf } from "@/room/plan";
+import { sample, sampleNames } from "@/room/samples";
+import { pointsPerCm, scaleFor } from "@/room/scale";
 import { patchesOf, sunAt } from "@/room/sun";
 import { shellColors } from "@/scene/painter";
 import { glb } from "./glb";
@@ -52,6 +55,19 @@ describe("the drawing on paper", () => {
     for (const one of beside) if (one.type === "text") expect(one.x).toBeGreaterThan(leaf);
   });
 
+  it.each(sampleNames)("fits an A4 page with its measures and doors: %s", (name) => {
+    // What the PDF has between its margins and above the title block
+    const space = { w: 774, h: 453 };
+    const room = planOf(sample(name));
+    const draw = (unit: number) => planSheet(room, { unit, numbers: true }).box;
+    const cm = pointsPerCm(scaleFor(draw, space));
+    const { w, d } = draw(1 / cm);
+    expect(w * cm).toBeLessThanOrEqual(space.w);
+    expect(d * cm).toBeLessThanOrEqual(space.h);
+    // The list of pieces still has a place beside it.
+    expect(space.w - w * cm).toBeGreaterThan(224);
+  });
+
   it("has no broken path in it", () => {
     for (const mark of marks) if (mark.type === "path") expect(mark.d, mark.d).toMatch(/^M[-\d.\sA-Za-z,]+$/);
     expect(marks.some((one) => one.type === "path" && /NaN|undefined|Infinity/.test(one.d))).toBe(false);
@@ -85,6 +101,32 @@ describe("names on the plan", () => {
     expect(labelSize("Sofa", 200, 90)).toBeGreaterThan(labelSize("Chest of drawers", 200, 90));
     expect(labelSize("食器棚", 40, 60)).toBeLessThan(labelSize("abc", 40, 60));
     expect(sizes(215, 92)).toBe("215 × 92");
+  });
+
+  it("stand in the middle, or where nothing covers them", () => {
+    const desk = piece("Desk", 1, 0, 0, 0, { w: 160, d: 80 });
+    expect(labelOf("Desk", desk, [], 12, 5)).toMatchObject({ x: 80, y: 40, size: 12, turn: 0 });
+    const chair = piece("Chair", 2, 60, 20, 0, { w: 50, d: 60 });
+    const moved = labelOf("Desk", desk, [chair], 12, 5);
+    expect(moved).not.toBeNull();
+    if (moved) expect(meets(rectOf(chair), { x: moved.x - 13, y: moved.y - 6, w: 26, d: 12 })).toBe(false);
+    // Nothing is left of it, or the letters would be too small.
+    expect(labelOf("Desk", desk, [piece("Wardrobe", 3, 0, 0, 0, { w: 160, d: 80 })], 12, 5)).toBeNull();
+    expect(labelOf("Chest of drawers", { ...desk, w: 40, d: 40 }, [], 12, 5)).toBeNull();
+    // Upright pieces have their name along them, and a lamp above is only an outline.
+    expect(labelOf("Wardrobe", { ...desk, w: 30, d: 150 }, [], 12, 6)).toMatchObject({ x: 15, y: 75, turn: -90 });
+    expect(labelOf("Desk", desk, [piece("Hanging lamp", 4, 0, 0, 0, { w: 160, d: 80 })], 12, 5)).not.toBeNull();
+  });
+
+  it("never lie under another piece in the rooms to start with", () => {
+    for (const name of sampleNames) {
+      const pile = stacked(planOf(sample(name)).items);
+      pile.forEach((item, index) => {
+        const label = labelOf(item.kind, item, pile.slice(index + 1), 12, 6);
+        if (!label) return;
+        for (const one of pile.slice(index + 1)) if (one.kind !== "Hanging lamp") expect(meets(rectOf(one), { x: label.x - 1, y: label.y - 1, w: 2, d: 2 }), `${name}: ${item.kind}`).toBe(false);
+      });
+    }
   });
 
   it("are counted when there are several", () => {

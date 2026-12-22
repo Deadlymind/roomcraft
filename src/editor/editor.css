@@ -19,7 +19,7 @@
 .studio .btn.quiet:hover {
   background: var(--wash);
 }
-.studio [aria-pressed="true"].btn {
+.studio .btn[aria-pressed="true"]:is(*, :hover) {
   background: var(--ink);
   color: var(--ground);
 }
@@ -273,7 +273,7 @@
 }
 @container stage (max-width: 880px) {
   .stage > .room-view {
-    --free: 12px 62px;
+    --free: 12px 80px;
   }
   .stage > .plan-view {
     padding-inline: 86px;
@@ -348,6 +348,7 @@
 }
 .half dd {
   font-weight: 500;
+  white-space: nowrap;
 }
 .half-buttons {
   display: flex;
@@ -359,6 +360,7 @@
 /* The sill: a white board with a green front edge, and the sun on it */
 .sill {
   grid-area: sill;
+  container: sill / inline-size;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -434,6 +436,27 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
+/* What the gold means. On narrow sills the panel says it. */
+.sill-day > .sill-key {
+  right: 0;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  transform: none;
+}
+.sill-key i {
+  width: 11px;
+  height: 11px;
+  background: #c98b12;
+}
+.dark .sill-key i {
+  background: #ffd27a;
+}
+@container sill (min-width: 940px) {
+  .sill-day > .sill-key {
+    display: flex;
+  }
+}
 .sill-date {
   flex: none;
   min-height: 44px;
@@ -491,6 +514,7 @@
 }
 .frieze-row ul {
   display: flex;
+  flex: none;
 }
 .frieze-row li button {
   display: grid;
@@ -1235,7 +1259,7 @@
 }
 .room-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 250px), 1fr));
   gap: 22px 18px;
   margin-block-start: 14px;
 }
@@ -1262,7 +1286,8 @@
 .room-thumb {
   display: grid;
   place-items: center;
-  height: 160px;
+  height: clamp(132px, 22svh, 182px);
+  padding: 8px;
   background: var(--ground);
   transition: background-color 0.16s;
 }
@@ -1390,6 +1415,12 @@
     grid-area: second;
     height: auto;
     min-height: 0;
+  }
+  .second .plan-view {
+    padding: 6px 6px 54px;
+  }
+  .second .room-view {
+    --free: 8px 6px 54px;
   }
   .note {
     grid-area: note;
@@ -1571,7 +1602,7 @@
     text-align: center;
   }
   .stage.inside .stage-hint {
-    inset-block-end: 58px;
+    inset-block: 56px auto;
     inset-inline: 6px auto;
   }
   .steps {

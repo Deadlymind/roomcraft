@@ -11,7 +11,7 @@ import { onWall } from "@/room/openings";
 import type { Item, Plan } from "@/room/plan";
 import { useLocale } from "@/use-locale";
 import { type Camera, onLevel, project } from "./camera";
-import { onWallAt, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
+import { alongAt, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
 
 type Props = {
   plan: Plan;
@@ -49,15 +49,15 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
   /** What lies under a point: the nearest piece, door or window. What lies on the floor comes last. */
   const under = ([x, y]: Point): Hit | null => {
     const piece = pick(plan, camera, x, y, chosen?.type === "item" ? chosen.id : undefined);
-    const hole = openings ? pickOpening(plan, camera, x, y) : null;
+    const hole = openings ? pickOpening(plan, camera, x, y, chosen?.type === "opening" ? chosen.id : undefined) : null;
     if (hole && (!piece || hole.far < piece.far)) {
       const { opening, along } = hole;
       return {
         grip: { type: "opening", id: opening.id },
         from: [along - opening.at, 0],
         to: (nx, ny) => {
-          const spot = onWallAt(camera, plan, opening.side, nx, ny);
-          return spot && onWall(plan, opening.side, spot.along, 0);
+          const spot = alongAt(camera, plan, opening, nx, ny);
+          return spot === null ? null : onWall(plan, opening.side, spot, 0);
         },
       };
     }
@@ -162,7 +162,7 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
       }}
       onPointerLeave={() => setOver(null)}
     >
-      {openings && plan.openings.map((opening) => shape({ type: "opening", id: opening.id }, outlineOfOpening(opening, plan, camera), `${t(opening.kind)}, ${cm(opening.w)}`))}
+      {openings && plan.openings.map((opening) => shape({ type: "opening", id: opening.id }, outlineOfOpening(opening, plan, camera, chosen?.type === "opening" && chosen.id === opening.id), `${t(opening.kind)}, ${cm(opening.w)}`))}
       {plan.items.map((item) => shape({ type: "item", id: item.id }, outlineOf(item, camera, plan.h), describe?.(item) ?? `${nameOf(item)}, ${cm(item.w, item.d)}`))}
       {tape && ends && ends[0][2] > 5 && ends[1][2] > 5 && (
         <g className="floor-tape">

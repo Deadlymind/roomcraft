@@ -41,9 +41,12 @@ describe("the shopping list as a file", () => {
 describe("the scale of a drawing", () => {
   it("is the largest one from a ruler at which the room fits", () => {
     const space = { w: 700, h: 420 };
-    expect(scaleFor(720, 440, space)).toBe(50);
-    expect(scaleFor(150, 150, space)).toBe(20);
-    expect(scaleFor(1200, 1200, space)).toBe(100);
+    const room = (w: number, d: number) => () => ({ w, d });
+    expect(scaleFor(room(720, 440), space)).toBe(50);
+    expect(scaleFor(room(150, 150), space)).toBe(20);
+    expect(scaleFor(room(1200, 1200), space)).toBe(100);
+    // Letters and lines around the room need 110 points on every side, at any scale.
+    expect(scaleFor((unit) => ({ w: 150 + 220 * unit, d: 150 + 220 * unit }), space)).toBe(25);
     expect(400 * pointsPerCm(50)).toBeCloseTo(226.8, 1);
   });
 

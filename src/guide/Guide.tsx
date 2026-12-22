@@ -10,7 +10,7 @@ import { Keys } from "@/kit";
 import { inspect } from "@/room/checks";
 import { type Plan, planOf } from "@/room/plan";
 import { sample } from "@/room/samples";
-import { patchesOf, sunAt } from "@/room/sun";
+import { dayOf, patchesOf, sunAt } from "@/room/sun";
 import { clearWidth } from "@/room/walk";
 import { useSize } from "@/scene/RoomPicture";
 import { useLocale } from "@/use-locale";
@@ -21,7 +21,9 @@ const room = planOf(bedroom);
 const bare: Plan = { ...room, items: [] };
 const wardrobe = room.items.find((one) => one.kind === "Wardrobe");
 const chosen: Choice | null = wardrobe ? { type: "item", id: wardrobe.id } : null;
-const mornings = [570, 615, 660, 720];
+/** The longest day, on which the light begins on the floor beside the wardrobe and ends at the window. */
+const midsummer = { ...bedroom.sky, day: dayOf(6, 21) };
+const mornings = [480, 540, 600, 690];
 
 type FigureProps = Omit<React.ComponentProps<typeof PlanDrawing>, "scale" | "margin" | "title"> & { /** The scale until the real width is known. */ first: number };
 
@@ -95,7 +97,7 @@ export function Guide() {
     <article className="guide">
       <header className="guide-head">
         <h1>How to plan a room</h1>
-        <p>Here is one bedroom, from the bare walls to the morning sun on the pillow. Yours goes the same way.</p>
+        <p>Here is one bedroom, from the bare walls to the light of a June morning. Yours goes the same way.</p>
       </header>
 
       <section className="step" aria-labelledby="walls-title">
@@ -121,12 +123,12 @@ export function Guide() {
       <section className="morning" aria-labelledby="morning-title">
         <div className="morning-words">
           <h2 id="morning-title">Follow the sun</h2>
-          <p>Turn the ring with the N until it matches your room, then choose the nearest city and a day. From then on the light on the floor lies where it would really be at that hour.</p>
+          <p>Turn the ring with the N until it matches your room, then choose the nearest city and a day. From then on the light on the floor lies where it would really be at that hour. Here it is the 21st of June.</p>
         </div>
         <ol className="morning-hours">
           {mornings.map((time) => (
             <li key={time}>
-              <Figure plan={room} first={0.66} labels={false} patches={patchesOf(room, sunAt(bedroom.sky, time).toward)} />
+              <Figure plan={room} first={0.66} labels={false} patches={patchesOf(room, sunAt(midsummer, time).toward)} />
               <span data-user-content="">{clock(time)}</span>
             </li>
           ))}

@@ -27,7 +27,7 @@ export function PlanSection({ doc, time, chosen, hold }: { doc: Doc; time: numbe
 
   const facts: [string, string][] = [
     [t("Floor"), area(plan.w * plan.d)],
-    [t("Free to walk on"), area(found.free)],
+    [t("Free floor"), area(found.free)],
     [t("Narrowest way"), narrowest ? cm(Math.round(narrowest.width)) : t("None")],
     ...(piece ? ([[nameOf(piece), cm(piece.w, piece.d, piece.h)]] as [string, string][]) : []),
   ];

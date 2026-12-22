@@ -98,6 +98,17 @@
   background: var(--cut);
   color: var(--on-cut);
 }
+.hero-foot .for-finger {
+  display: none;
+}
+@media (hover: none) {
+  .hero-foot .for-mouse {
+    display: none;
+  }
+  .hero-foot .for-finger {
+    display: inline;
+  }
+}
 .hero-foot.warns {
   background: #a8231a;
   color: #fff;
@@ -404,8 +415,8 @@
     color: var(--ground);
   }
   .hero-stage {
-    height: clamp(400px, 112vw, 820px);
-    margin-block-start: 8px;
+    height: clamp(380px, 105vw, 820px);
+    margin-block-start: 6px;
   }
   .sun-rail,
   .sun-rail.dark-behind {

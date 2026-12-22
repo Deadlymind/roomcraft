@@ -42,7 +42,7 @@ export function SunYear({ doc }: { doc: Doc }) {
     <section className="year" aria-labelledby={`${id}title`}>
       <div className="year-words">
         <h2 id={`${id}title`}>Find the seat that gets the sun</h2>
-        <p>Every column is a week. Gold is when direct sun falls through the window onto the piece, with the rest of the furniture in the way. Point at a week to see it.</p>
+        <p>Every column is a week. Gold is when direct sun falls through the window onto the piece, with the rest of the furniture in the way. Choose a week to see it.</p>
         <label className="field">
           <span>Piece of furniture</span>
           <select value={item.id} onChange={(event) => setWanted(Number(event.currentTarget.value))} data-user-content="">

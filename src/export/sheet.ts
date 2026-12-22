@@ -1,9 +1,10 @@
 // A plan as a list of marks on paper, in centimetres of the room. The picture and the PDF are both
 // drawn from this list, so they can't differ from each other.
 import { reachOut } from "@/drawing/around";
+import { labelOf } from "@/drawing/labels";
 import { nameOf, stacked } from "@/drawing/names";
 import { planSymbol } from "@/drawing/symbols";
-import { labelSize, whole } from "@/drawing/units";
+import { whole } from "@/drawing/units";
 import { measure, openingPaths, outline, wallPath } from "@/drawing/walls";
 import type { Point, Rect } from "@/room/geometry";
 import { listOf } from "@/room/list";
@@ -61,7 +62,8 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
   }
 
   const list = positions(plan.items);
-  for (const item of stacked(plan.items)) {
+  const pile = stacked(plan.items);
+  for (const [index, item] of pile.entries()) {
     const { w, d } = footprint(item);
     const [mx, my] = [item.x + w / 2, item.y + d / 2];
     const angle = (item.angle * Math.PI) / 180;
@@ -79,17 +81,22 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
       // Written around its middle: capitals are about 0.72 of the size high.
       marks.push({ type: "text", text, x: x - Math.sin(a) * size * 0.34, y: y + Math.cos(a) * size * 0.34, size, turn, color: ink, bold: numbers });
     };
-    if (lamp || item.kind === "Rug") {
-      // Something usually stands on or under these, so their number goes to the edge.
-      if (number) write(whole(number), lamp ? item.x + w * 0.86 : item.x + 9 * unit, lamp ? item.y + d * 0.1 : item.y + d - 8 * unit, 8 * unit);
+    if (lamp) {
+      // Something usually stands under a lamp, so its number goes to the edge.
+      if (number) write(whole(number), item.x + w * 0.86, item.y + d * 0.1, 8 * unit);
       continue;
     }
     if ((numbers && !number) || item.kind === "Wall block") continue;
-    const text = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
-    const [flat, upright] = [Math.min(9 * unit, labelSize(text, w, d)), Math.min(9 * unit, labelSize(text, d, w))];
-    if (flat >= 5.4 * unit) write(text, mx, my, flat);
-    else if (upright >= 5.4 * unit) write(text, mx, my, upright, -90);
-    else if (number) write(whole(number), mx, my, Math.min(9 * unit, w * 0.8, d * 0.8));
+    const above = pile.slice(index + 1);
+    const full = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
+    const place = labelOf(full, item, above, 9 * unit, 5.4 * unit);
+    if (place) {
+      write(full, place.x, place.y, place.size, place.turn);
+      continue;
+    }
+    if (!number) continue;
+    const spot = labelOf(whole(number), item, above, 9 * unit, 4 * unit) ?? { x: mx, y: my, size: Math.min(9 * unit, w * 0.8, d * 0.8) };
+    write(whole(number), spot.x, spot.y, spot.size);
   }
 
   const dimension = (from: Point, to: Point) => {
@@ -114,6 +121,7 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     if (stops.length > 2) for (let i = 1; i < stops.length; i += 1) run(stops[i - 1], stops[i], chain(side));
     if (side === "top" || side === "left") run(0, long, outer(side));
   }
+  // Above and on the left the numbers stand outside of their line, on the other two sides inside.
   const [left, top] = [T + outer("left") + 16 * unit, T + outer("top") + 16 * unit];
-  return { box: { x: -left, y: -top, w: left + plan.w + T + chain("right") + 16 * unit, d: top + plan.d + T + chain("bottom") + 16 * unit }, marks };
+  return { box: { x: -left, y: -top, w: left + plan.w + T + chain("right") + 8 * unit, d: top + plan.d + T + chain("bottom") + 8 * unit }, marks };
 }

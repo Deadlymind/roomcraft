@@ -20,7 +20,8 @@ export type PdfContent = {
   heads: { name: string; size: string; count: string };
   rows: PdfRow[];
   empty: string;
-  size: { w: number; d: number };
+  /** The width of the room, for a scale bar that suits it. */
+  wide: number;
   sheet: (unit: number) => Sheet;
   /** A picture of the room as JPEG, when the browser can make one. */
   view: { image: Blob; width: number; height: number; text: string } | null;
@@ -86,20 +87,20 @@ export async function pdf(content: PdfContent): Promise<Blob> {
 
   // The plan
   const space = { w: page.w - margin * 2, h: page.h - margin * 2 - 74 };
-  const round = 88;
-  const scale = scaleFor(content.size.w + 28, content.size.d + 28, { w: space.w - round, h: space.h - round });
+  const scale = scaleFor((unit) => content.sheet(unit).box, space);
   const cm = pointsPerCm(scale);
   const sheet = content.sheet(1 / cm);
   const drawn = { w: sheet.box.w * cm, h: sheet.box.d * cm };
-  const beside = space.w - drawn.w - 26;
-  const listHere = beside >= 216;
-  const frame = { x: margin + drawn.w + 26, w: Math.min(beside, 300) };
+  const gap = 24;
+  const beside = space.w - drawn.w - gap;
+  const listHere = beside >= 200;
+  const frame = { x: margin + drawn.w + gap, w: Math.min(beside, 300) };
 
   await prepare([
     ...sheet.marks.flatMap((one) => (one.type === "text" ? [{ text: one.text, bold: Boolean(one.bold), color: one.color }] : [])),
     { text: content.title, bold: true, color: ink },
     { text: content.north.letter, bold: true, color: ink },
-    ...[content.scaleText(scale), content.barText(barLength(content.size.w)), ...content.facts, content.heads.name, content.heads.size, content.heads.count, content.empty, content.view?.text ?? ""].map((text) => ({ text, bold: false, color: muted })),
+    ...[content.scaleText(scale), content.barText(barLength(content.wide)), ...content.facts, content.heads.name, content.heads.size, content.heads.count, content.empty, content.view?.text ?? ""].map((text) => ({ text, bold: false, color: muted })),
     ...content.rows.flatMap((row) => [row.name, row.size, row.count, row.number].map((text) => ({ text, bold: false, color: ink }))),
   ]);
 
@@ -132,7 +133,7 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   content.facts.forEach((text, index) => {
     cell(first, text, whole, { from: 0, w: space.w * 0.6 }, foot - 38 - index * 11.5, 8.5, { color: muted });
   });
-  const bar = barLength(content.size.w);
+  const bar = barLength(content.wide);
   const barX = rtl() ? margin : page.w - margin - bar * cm;
   for (let i = 0; i < 4; i += 1) first.drawRectangle({ x: barX + (i * bar * cm) / 4, y: foot - 16, width: (bar * cm) / 4, height: 4, color: color(i % 2 ? "#ffffff" : ink), borderColor: color(ink), borderWidth: 0.6 });
   cell(first, content.barText(bar), { x: barX, w: bar * cm }, { from: 0, w: bar * cm, end: true }, foot - 27, 8.5, { color: muted });
@@ -146,11 +147,11 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   write(first, content.north.letter, arrow.x + Math.sin(north) * 21 - widthOf(content.north.letter, 9, { bold: true }) / 2, arrow.y + Math.cos(north) * 21 - 3, 9, { bold: true });
 
   // The list
-  const columns = (w: number) => ({ number: { from: 0, w: 20 }, name: { from: 22, w: w - 22 - 92 - 26 }, count: { from: w - 92 - 24, w: 20, end: true }, size: { from: w - 90, w: 90, end: true } });
+  const columns = (w: number) => ({ number: { from: 0, w: 16 }, name: { from: 19, w: w - 19 - 84 - 24 }, count: { from: w - 84 - 21, w: 21, end: true }, size: { from: w - 80, w: 80, end: true } });
   const high = 14.5;
   const table = (on: PDFPage, box: { x: number; w: number }, rows: readonly PdfRow[]): void => {
     const at = columns(box.w);
-    cell(on, content.heads.name, box, { from: 22, w: at.name.w }, top - 9, 8, { color: muted });
+    cell(on, content.heads.name, box, at.name, top - 9, 8, { color: muted });
     cell(on, content.heads.count, box, at.count, top - 9, 8, { color: muted });
     cell(on, content.heads.size, box, at.size, top - 9, 8, { color: muted });
     rule(on, box.x, box.w, top - 14, ink, 0.8);
@@ -181,7 +182,6 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   }
   while (rest.length) {
     const more = doc.addPage([page.w, page.h]);
-    const gap = 30;
     const w = (space.w - gap) / 2;
     const room = Math.floor((page.h - margin * 2 - 24) / high);
     for (const x of rtl() ? [margin + w + gap, margin] : [margin, margin + w + gap]) if (rest.length) table(more, { x, w }, rest.splice(0, room));

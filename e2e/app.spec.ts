@@ -90,7 +90,8 @@ test.describe("on the home page", () => {
   async function arrive(page: Page): Promise<void> {
     await page.goto("/");
     await settle(page, 1800);
-    await expect(open(page)).toHaveAttribute("href", /#room=1/);
+    // The first page of a run waits for the browser to get going.
+    await expect(open(page)).toHaveAttribute("href", /#room=1/, { timeout: 30_000 });
   }
 
   test("furniture can be moved, and the editor opens the room as it was left", async ({ page }) => {
@@ -146,6 +147,7 @@ test.describe("in the editor", () => {
     await openEditor(page);
     const [left, upper] = [number(page, "To the left wall"), number(page, "To the upper wall")];
     await expect(left).toHaveValue("296");
+    await expect(page.locator(".sill-key")).toHaveText("Sun on this piece");
     await snap(page, "app-editor");
     await drag(page, await middle(inRoom(page, 4)), [-60, 50]);
     await expect(left).not.toHaveValue("296");
@@ -259,7 +261,13 @@ test.describe("in the editor", () => {
     await number(page, "To the upper wall").fill("320");
     await expect(note).toContainText("Shelf stands in the way of a door.");
     await snap(page, "app-blocked");
-    await page.locator('.stage [data-piece="opening 3"]').focus();
+    // The wall with the door sank, because one looks over it. The door can still be taken hold of there.
+    const door = page.locator('.stage [data-piece="opening 3"]');
+    await drag(page, await middle(door), [6, 40]);
+    await expect(panel(page).getByRole("heading", { name: "Door" })).toBeVisible();
+    expect(Number(await number(page, "To the upper wall").inputValue())).toBeGreaterThan(335);
+    await snap(page, "app-door-dragged");
+    await number(page, "To the upper wall").fill("335");
     await panel(page).getByRole("radio", { name: "Outwards" }).check();
     await expect(note).not.toContainText("in the way of a door");
   });
@@ -614,6 +622,16 @@ test.describe("on the other pages", () => {
     await page.getByRole("slider", { name: "Depth of the wardrobe" }).focus();
     await press(page, "ArrowLeft", 20);
     await expect(found).toHaveText("65 cm are left beside the bed. That is enough.");
+  });
+
+  test("an address that does not exist leads back to the editor", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.goto("/cellar/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+    await settle(page);
+    await shoot(page, "app-not-found");
+    await page.getByRole("link", { name: "Open the editor" }).click();
+    await expect(page).toHaveURL(/\/editor\/$/);
   });
 
   test("the privacy page lists the rooms of this browser and clears them", async ({ page }) => {

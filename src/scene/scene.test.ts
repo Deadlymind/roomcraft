@@ -6,7 +6,7 @@ import { sample, sampleNames } from "@/room/samples";
 import { insideCamera, onLevel, orbitCamera, project, sectionCamera, startOrbit } from "./camera";
 import { partsOf } from "./furniture";
 import { cross, dot, invert, multiply, sub, transform, type Vec } from "./mat";
-import { outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
+import { alongAt, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
 import { build, type Mesh, rgb, stride } from "./shapes";
 import { buildCeiling, buildShell } from "./shell";
 import { edgesOf, solidity } from "./veil";
@@ -138,6 +138,34 @@ describe("taking hold of things in the picture", () => {
     expect(outlineOfOpening(glass, lounge, camera)).toHaveLength(4);
     const behind = orbitCamera(lounge, { yaw: 180, pitch: 30, zoom: 1 }, width, height);
     expect(outlineOfOpening(glass, lounge, behind)).toEqual([]);
+    // Once it is chosen one still sees where it is.
+    expect(outlineOfOpening(glass, lounge, behind, true)).toHaveLength(4);
+  });
+
+  it("finds a door in a wall that sank as the gap in what is left of it", () => {
+    const door = lounge.openings.find((one) => one.side === "left");
+    if (!door) throw new Error("The lounge has a door on the left");
+    expect(camera.cuts[3]).toBeLessThan(20);
+    const tallest = (points: readonly (readonly [number, number])[]) => Math.max(...points.map(([, y]) => y)) - Math.min(...points.map(([, y]) => y));
+    const gap = outlineOfOpening(door, lounge, camera);
+    expect(gap.length).toBeGreaterThan(3);
+    expect(tallest(outlineOfOpening(door, lounge, camera, true))).toBeGreaterThan(tallest(gap));
+    // In the middle of the gap, on the floor
+    const [x, y] = project(camera, [-7, door.at + door.w / 2, 0]);
+    const hit = pickOpening(lounge, camera, x, y);
+    expect(hit?.opening.id).toBe(door.id);
+    expect(hit?.along).toBeCloseTo(door.at + door.w / 2, 0);
+    // It follows the pointer along the wall, and a hand that shakes does not throw it around.
+    const [fx, fy] = project(camera, [-7, door.at - 60, 0]);
+    expect(alongAt(camera, lounge, door, fx, fy)).toBeCloseTo(door.at - 60, 0);
+    expect(Math.abs((alongAt(camera, lounge, door, x + 4, y) ?? 0) - (hit?.along ?? 0))).toBeLessThan(8);
+    // Not beside it
+    const [bx, by] = project(camera, [-7, door.at - 40, 0]);
+    expect(pickOpening(lounge, camera, bx, by)).toBeNull();
+    // Where the wall was it can only be held once it is chosen.
+    const [hx, hy] = project(camera, [0, door.at + door.w / 2, 150]);
+    expect(pickOpening(lounge, camera, hx, hy)).toBeNull();
+    expect(pickOpening(lounge, camera, hx, hy, door.id)?.opening.id).toBe(door.id);
   });
 
   it("has no outline for what is behind the viewer", () => {

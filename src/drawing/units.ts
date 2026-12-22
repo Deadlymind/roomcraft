@@ -47,13 +47,3 @@ export const monthName = (month: number, long = false): string => new Intl.DateT
 
 /** "9:00 to 10:20 and 13:05 to 14:00". */
 export const together = (parts: readonly string[]): string => new Intl.ListFormat(region(), { type: "conjunction" }).format(parts);
-
-/** The largest type, in centimetres of the plan, in which a name fits a piece. Marks above letters take no room. */
-export function labelSize(name: string, w: number, d: number): number {
-  let width = 0;
-  for (const char of name) {
-    if (/\p{Mark}/u.test(char)) continue;
-    width += /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(char) ? 1 : 0.56;
-  }
-  return Math.min((w * 0.86) / Math.max(1, width), d * 0.34);
-}

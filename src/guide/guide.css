@@ -181,11 +181,25 @@
 }
 
 @media (max-width: 859px) {
-  .step,
+  .step {
+    grid-template-columns: minmax(230px, 4fr) minmax(0, 6fr);
+    gap: 24px 28px;
+  }
+  .step-words {
+    padding-block-start: 36px;
+  }
   .morning-words,
   .limits,
   .take,
   .hands {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .morning-hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .step {
     grid-template-columns: minmax(0, 1fr);
   }
   .step-words {
@@ -194,9 +208,6 @@
   }
   .step .guide-plan {
     margin-inline: calc(6px - var(--pad));
-  }
-  .morning-hours {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 620px) {

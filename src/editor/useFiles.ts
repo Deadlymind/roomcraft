@@ -63,7 +63,7 @@ export function useFiles({ doc, plan, time }: Pick<RoomState, "doc" | "plan" | "
       heads: { name: t("Piece"), count: t("Count"), size: t("Width × Depth × Height (cm)") },
       rows: listOf(plan.items).map((row, index) => ({ number: whole(index + 1), name: nameOf(row), count: whole(row.ids.length), size: sizes(row.w, row.d, row.h) })),
       empty: t("No pieces in this room"),
-      size: { w: plan.w, d: plan.d },
+      wide: plan.w,
       sheet: (unit) => planSheet(plan, { unit, patches, numbers: true }),
       view: image && { image, ...size, text: when },
     });

@@ -2,8 +2,8 @@
 import { roleOf } from "@/room/catalog";
 import { hull, type Point } from "@/room/geometry";
 import { onWall, wallLine } from "@/room/openings";
-import { type Item, type Opening, type Plan, rectOf, type Shell, type Side, sides } from "@/room/plan";
-import { type Camera, project } from "./camera";
+import { type Item, type Opening, type Plan, rectOf, type Shell, type Side, sides, wallDepth } from "@/room/plan";
+import { type Camera, onLevel, project } from "./camera";
 import { invert, sub, transform, type Vec } from "./mat";
 import { solidity } from "./veil";
 
@@ -75,29 +75,40 @@ export function pick(plan: Plan, camera: Camera, x: number, y: number, chosen?: 
   return best;
 }
 
+/** How high the wall stands in which a door or a window is. */
+const cutOf = (camera: Camera, opening: Opening): number => camera.cuts[sides.indexOf(opening.side)];
 /** Whether enough of a wall stands to see what is in it. */
-const stands = (camera: Camera, opening: Opening): boolean => camera.cuts[sides.indexOf(opening.side)] > opening.sill + opening.h * 0.5;
+const stands = (camera: Camera, opening: Opening): boolean => cutOf(camera, opening) > opening.sill + opening.h * 0.5;
+/** How far beside a gap in a low wall a pointer may be. */
+const slack = 6;
 
-/** The outline of a door or a window on its wall, or an empty list when it cannot be seen. */
-export function outlineOfOpening(opening: Opening, room: Shell, camera: Camera): Point[] {
-  if (!stands(camera, opening)) return [];
-  const top = Math.min(opening.sill + opening.h, camera.cuts[sides.indexOf(opening.side)]);
+/**
+ * The outline of a door or a window on its wall, or an empty list when it cannot be seen. A door in a wall
+ * that sank is a gap in what is left of the wall. Once it is chosen, its outline shows how high it is.
+ */
+export function outlineOfOpening(opening: Opening, room: Shell, camera: Camera, chosen = false): Point[] {
+  const cut = cutOf(camera, opening);
+  const { at, w, sill, h } = opening;
+  const gap = !chosen && !stands(camera, opening);
+  if (gap && sill >= cut) return [];
+  const top = chosen ? sill + h : Math.min(sill + h, cut);
   const points: Point[] = [];
-  for (const [far, z] of [
-    [opening.at, opening.sill],
-    [opening.at + opening.w, opening.sill],
-    [opening.at + opening.w, top],
-    [opening.at, top],
-  ]) {
-    const [px, py, away] = project(camera, [...onWall(room, opening.side, far, 0), z]);
-    if (away < 5) return [];
-    points.push([px, py]);
-  }
-  return points;
+  for (const out of gap ? [0, -wallDepth] : [0])
+    for (const [far, z] of [
+      [at, sill],
+      [at + w, sill],
+      [at + w, top],
+      [at, top],
+    ]) {
+      const [px, py, away] = project(camera, [...onWall(room, opening.side, far, out), z]);
+      if (away < 5) return [];
+      points.push([px, py]);
+    }
+  return gap ? hull(points) : points;
 }
 
 /** How far along a wall and how high the line of sight through a point of the canvas meets it. */
-export function onWallAt(camera: Camera, room: Shell, side: Side, x: number, y: number): { along: number; z: number; far: number } | null {
+function onWallAt(camera: Camera, room: Shell, side: Side, x: number, y: number): { along: number; z: number; far: number } | null {
   const way = sight(camera, x, y);
   const { start, along, inward } = wallLine(room, side);
   const toward = way[0] * inward[0] + way[1] * inward[1];
@@ -108,14 +119,35 @@ export function onWallAt(camera: Camera, room: Shell, side: Side, x: number, y: 
   return { along: (px - start[0]) * along[0] + (py - start[1]) * along[1], z: camera.eye[2] + way[2] * far, far };
 }
 
-/** The door or window under a point of the canvas, unless something stands in front of it. */
-export function pickOpening(plan: Plan, camera: Camera, x: number, y: number): { opening: Opening; along: number; far: number } | null {
+/** Where the floor under a point of the canvas is as seen from a wall: how far along it, and how far behind its inner face. */
+function besideWall(camera: Camera, room: Shell, side: Side, x: number, y: number): { along: number; out: number; far: number } | null {
+  const spot = onLevel(camera, x, y);
+  if (!spot) return null;
+  const { start, along, inward } = wallLine(room, side);
+  const [dx, dy] = [spot[0] - start[0], spot[1] - start[1]];
+  return { along: dx * along[0] + dy * along[1], out: -(dx * inward[0] + dy * inward[1]), far: Math.hypot(spot[0] - camera.eye[0], spot[1] - camera.eye[1], camera.eye[2]) / Math.hypot(...sight(camera, x, y)) };
+}
+
+/** The spot along its wall to which a point of the canvas moves a door or a window: on the wall itself, or on the floor beside it once the wall sank. */
+export function alongAt(camera: Camera, room: Shell, opening: Opening, x: number, y: number): number | null {
+  return (stands(camera, opening) ? onWallAt(camera, room, opening.side, x, y) : besideWall(camera, room, opening.side, x, y))?.along ?? null;
+}
+
+/** The door or window under a point of the canvas, unless something stands in front of it. The chosen one can be taken hold of at its whole outline, wherever nothing solid is behind it. */
+export function pickOpening(plan: Plan, camera: Camera, x: number, y: number, chosen?: number): { opening: Opening; along: number; far: number } | null {
   let best: { opening: Opening; along: number; far: number } | null = null;
   for (const opening of plan.openings) {
-    if (!stands(camera, opening)) continue;
-    const hit = onWallAt(camera, plan, opening.side, x, y);
-    if (!hit || hit.along < opening.at || hit.along > opening.at + opening.w || hit.z < opening.sill || hit.z > opening.sill + opening.h) continue;
-    if (!best || hit.far < best.far) best = { opening, along: hit.along, far: hit.far };
+    const { side, at, w, sill, h } = opening;
+    const between = (along: number) => along >= at && along <= at + w;
+    const hit = onWallAt(camera, plan, side, x, y);
+    const onIt = hit && between(hit.along) && hit.z >= sill && hit.z <= sill + h ? hit.far : 0;
+    let far = onIt;
+    if (!stands(camera, opening)) {
+      const floor = sill < cutOf(camera, opening) ? besideWall(camera, plan, side, x, y) : null;
+      const inGap = floor && between(floor.along) && floor.out > -slack && floor.out < wallDepth + slack;
+      far = inGap ? floor.far : onIt && opening.id === chosen ? onIt + 1e5 : 0;
+    }
+    if (far && (!best || far < best.far)) best = { opening, along: alongAt(camera, plan, opening, x, y) ?? at, far };
   }
   return best;
 }

@@ -8,8 +8,10 @@ import { Builder, type Mesh, mix, type Paint, type Rgb, rgb, surface } from "./s
 export const wallNumber = (side: Side): number => sides.indexOf(side) + 1;
 const slab = 18;
 export const frameWidth = 5;
-/** Faces run a little way into each other. Between edges that only touch, dots of whatever is behind shine through. */
+/** Ceiling and walls run a little way into each other. Between edges that only touch, dots of whatever is behind shine through. */
 const lap = 0.4;
+/** The left and the right wall run this far into the other two. In the corner line itself their dark ends would shine through. */
+const tuck = 4;
 
 type Frame = {
   /** A point `far` along the wall, `out` from its inner face to the outside, `z` above the floor. */
@@ -43,6 +45,21 @@ function wallBlock(builder: Builder, frame: Frame, far: [number, number], out: [
   builder.quad(p(0, 0, 0), p(1, 0, 0), p(1, 1, 0), p(0, 1, 0), [0, 0, -1], paint);
 }
 
+/** A face between two upright edges, each with corners of its own from the bottom to the top. */
+function strip(builder: Builder, left: readonly Vec[], right: readonly Vec[], normal: Vec, paint: Paint): void {
+  const [a, b] = [left, right].map((edge) => edge.map((point) => builder.corner(point, normal, paint)));
+  let [i, j] = [0, 0];
+  while (i + 1 < a.length || j + 1 < b.length) {
+    if (j + 1 === b.length || (i + 1 < a.length && left[i + 1][2] <= right[j + 1][2])) {
+      builder.triangle(a[i], b[j], a[i + 1]);
+      i += 1;
+    } else {
+      builder.triangle(a[i], b[j], b[j + 1]);
+      j += 1;
+    }
+  }
+}
+
 export type ShellColors = { cut: Rgb; frame: Rgb; trim: Rgb };
 
 function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): void {
@@ -50,7 +67,7 @@ function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): v
   const long = lengthOf(room, side);
   const own = rgb(room.wall);
   // The upper and the lower wall own the corners.
-  const past = side === "top" || side === "bottom" ? wallDepth : 0;
+  const past = side === "top" || side === "bottom" ? wallDepth : tuck;
   const openings = room.openings.filter((one) => one.side === side).sort((a, b) => a.at - b.at);
 
   const p = frame.at;
@@ -59,42 +76,59 @@ function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): v
     { color: colors.cut, kind: surface.cut, wall: frame.wall, base },
   ];
 
-  /** One stretch of wall between two heights: its inner and its outer face, and what is on top and below. */
-  const stretch = (from: number, to: number, low: number, high: number) => {
-    if (to - from < 0.01 || high - low < 0.01) return;
+  /** Walls begin a little below the floor. */
+  const footOf = (low: number) => (low === 0 ? -1 : low);
+  /** What is outside, on top and below a stretch of wall between two heights. */
+  const back = (from: number, to: number, low: number, high: number) => {
     const [inner, cut] = paintFrom(low);
-    // Walls run on behind each other in the corners, and what is above and below an opening behind what is beside it.
-    const whole = low === 0 && high === room.h;
-    const [a, b] = whole ? [from <= 0 ? -lap : from, to >= long ? long + lap : to] : [from - lap, to + lap];
-    const foot = low === 0 ? -1 : low;
-    builder.quad(p(a, 0, foot), p(b, 0, foot), p(b, 0, high), p(a, 0, high), flip(frame.outward), inner);
-    builder.quad(p(from, wallDepth, low), p(to, wallDepth, low), p(to, wallDepth, high), p(from, wallDepth, high), frame.outward, cut);
+    const foot = footOf(low);
+    builder.quad(p(from, wallDepth, foot), p(to, wallDepth, foot), p(to, wallDepth, high), p(from, wallDepth, high), frame.outward, cut);
     builder.quad(p(from, 0, high), p(to, 0, high), p(to, wallDepth, high), p(from, wallDepth, high), [0, 0, 1], high === room.h ? cut : inner);
     if (low > 0) builder.quad(p(from, 0, low), p(to, 0, low), p(to, wallDepth, low), p(from, wallDepth, low), [0, 0, -1], inner);
   };
+  /** The wall above or below an opening. */
+  const stretch = (from: number, to: number, low: number, high: number) => {
+    if (high - low < 0.01) return;
+    const foot = footOf(low);
+    builder.quad(p(from, 0, foot), p(to, 0, foot), p(to, 0, high), p(from, 0, high), flip(frame.outward), paintFrom(low)[0]);
+    back(from, to, low, high);
+  };
+  /**
+   * The wall between two openings or beside one, as high as the room. Its face has a corner wherever
+   * that of its neighbour has one: only faces with the same corners leave no gaps between them.
+   */
+  const post = (from: number, to: number, before: Opening | null, after: Opening | null) => {
+    if (to - from < 0.01) return;
+    const edge = (far: number, beside: Opening | null) => [...new Set([-1, ...(beside ? [beside.sill, beside.sill + beside.h] : []), room.h])].map((z) => p(far, 0, z));
+    strip(builder, edge(Math.max(from, -tuck), before), edge(Math.min(to, long + tuck), after), flip(frame.outward), paintFrom(0)[0]);
+    back(from, to, 0, room.h);
+  };
 
-  // The two ends of the wall stay clear of the corner line, where they would show through.
   const [, cutEnd] = paintFrom(0);
-  for (const [end, way] of [
-    [-past, flip(frame.along)],
-    [long + past, frame.along],
-  ] as const)
-    builder.quad(p(end, lap, 0), p(end, wallDepth, 0), p(end, wallDepth, room.h), p(end, lap, room.h), way, cutEnd);
+  for (const [end, inside, way] of [
+    [-past, -tuck, flip(frame.along)],
+    [long + past, long + tuck, frame.along],
+  ] as const) {
+    builder.quad(p(end, 0, 0), p(end, wallDepth, 0), p(end, wallDepth, room.h), p(end, 0, room.h), way, cutEnd);
+    // Behind the next wall the paint ends. It shows when that wall sinks.
+    if (past > tuck) builder.quad(p(end, 0, 0), p(inside, 0, 0), p(inside, 0, room.h), p(end, 0, room.h), flip(frame.outward), cutEnd);
+  }
 
-  let at = -past;
+  let last: Opening | null = null;
+  const reached = () => (last ? last.at + last.w : -past);
   for (const one of openings) {
     const [left, right, top] = [one.at, one.at + one.w, one.sill + one.h];
-    stretch(at, left, 0, room.h);
+    post(reached(), left, last, one);
     stretch(left, right, 0, one.sill);
     stretch(left, right, top, room.h);
     // The reveal on both sides of the opening
     const [reveal] = paintFrom(one.sill);
     builder.quad(p(left, 0, one.sill), p(left, wallDepth, one.sill), p(left, wallDepth, top), p(left, 0, top), frame.along, reveal);
     builder.quad(p(right, 0, one.sill), p(right, wallDepth, one.sill), p(right, wallDepth, top), p(right, 0, top), flip(frame.along), reveal);
-    at = right;
+    last = one;
     opening(builder, frame, one, room, colors);
   }
-  stretch(at, long + past, 0, room.h);
+  post(reached(), long + past, last, null);
 
   // Skirting boards stop at doors.
   let from = 0;

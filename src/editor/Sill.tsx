@@ -62,6 +62,12 @@ export function Sill({ sky, time, onTime, sunny, onDay, playing, onPlay }: Props
             {clock(one)}
           </span>
         ))}
+        {sunny.length > 0 && (
+          <span className="sill-key" dir="auto" data-user-content="">
+            <i />
+            {t("Sun on this piece")}
+          </span>
+        )}
         <input
           type="range"
           min={0}

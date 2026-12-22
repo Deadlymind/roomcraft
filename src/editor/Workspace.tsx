@@ -38,6 +38,7 @@ const tabs = [
   { id: "list", name: "List", icon: <List {...icon} /> },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
+const arrowKeys: Record<string, readonly [number, number] | undefined> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** Keys with a meaning of their own stay with the control that has the focus. */
 const keepKeys = (event: React.KeyboardEvent) => {
@@ -89,13 +90,16 @@ export function Workspace() {
     show("plan");
   };
 
-  // While a sheet is open, Escape closes it and does nothing else.
+  /** The key that was pressed last. In the list of keys one line stands for two directions. */
+  const pressed = useRef("");
   useEffect(() => {
-    const only = (event: KeyboardEvent) => {
+    const first = (event: KeyboardEvent) => {
+      pressed.current = event.key;
+      // While a sheet is open, Escape closes it and does nothing else.
       if (event.key === "Escape" && document.querySelector(":popover-open")) event.stopPropagation();
     };
-    window.addEventListener("keydown", only, true);
-    return () => window.removeEventListener("keydown", only, true);
+    window.addEventListener("keydown", first, true);
+    return () => window.removeEventListener("keydown", first, true);
   }, []);
 
   const read = async (file: File) => {
@@ -128,20 +132,19 @@ export function Workspace() {
   };
 
   const picked = Boolean(item || opening);
-  const arrow = (id: string, keys: string, title: string, dx: number, dy: number): Command[] => {
-    const which = room.choice;
-    const step = (far: number) => () => {
-      if (which && picked) room.nudge(which, dx * far, dy * far);
+  /** The arrow keys move what is selected. When nothing is, they turn the room, or whoever stands in it. */
+  const arrows = (id: string, title: string, keys: string[], far: number, when = true): Command => {
+    const run = () => {
+      const way = arrowKeys[pressed.current];
+      if (!way) return;
+      const [dx, dy] = way;
+      if (room.choice && picked) room.nudge(room.choice, dx * far, dy * far);
       else if (look.view === "inside") {
         if (dx) look.turnHead(dx * 6, 0);
         else look.stride(-dy * 25);
       } else if (look.view === "room") look.setOrbit((before) => orbitBy(before, dx * 5, -dy * 4));
     };
-    const group = t("Move and look");
-    return [
-      { id, title, group, keys, run: step(1), onlyKeys: true },
-      { id: `${id}-far`, title, group, keys: `shift+${keys}`, run: step(10), onlyKeys: true, when: picked },
-    ];
+    return { id, title, group: t("Move and look"), keys, run, onlyKeys: true, when };
   };
   const [file, change, view] = [t("Room"), t("Change"), t("View")];
   useCommands([
@@ -167,10 +170,10 @@ export function Workspace() {
     { id: "ways", title: t("Walkways: show how wide the ways are"), group: view, run: () => setShowWays(!showWays) },
     { id: "compare", title: t("Compare the two layouts"), group: view, run: () => setComparing(!comparing), when: doc.layouts.length > 1 },
     { id: "reset", title: t("Reset view"), group: view, keys: "home", run: look.reset },
-    ...arrow("left", "arrowleft", t("Move the piece, or look, to the left"), -1, 0),
-    ...arrow("right", "arrowright", t("Move the piece, or look, to the right"), 1, 0),
-    ...arrow("up", "arrowup", t("Move the piece, or look, up"), 0, -1),
-    ...arrow("down", "arrowdown", t("Move the piece, or look, down"), 0, 1),
+    arrows("aside", t("Move the piece sideways, or look round"), ["arrowleft", "arrowright"], 1),
+    arrows("along", t("Move the piece up and down, or look from higher and lower"), ["arrowup", "arrowdown"], 1),
+    arrows("aside-far", t("Move the piece sideways by 10 cm"), ["shift+arrowleft", "shift+arrowright"], 10, picked),
+    arrows("along-far", t("Move the piece up and down by 10 cm"), ["shift+arrowup", "shift+arrowdown"], 10, picked),
   ]);
 
   const switchTab = (event: React.KeyboardEvent<HTMLDivElement>) => {
