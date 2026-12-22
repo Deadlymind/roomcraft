@@ -209,7 +209,8 @@ export function useRoom() {
     drag: (grip, x, y, from) => {
       if (grip.type === "tape") {
         if (!tape) return;
-        const { a, b } = { ...tape, [grip.end]: [clamp(Math.round(x), 0, plan.w), clamp(Math.round(y), 0, plan.d)] };
+        const spot = [clamp(Math.round(x), 0, plan.w), clamp(Math.round(y), 0, plan.d)] as const;
+        const { a, b }: Tape = grip.end === "a" ? { a: spot, b: tape.b } : { a: tape.a, b: spot };
         setTape({ a, b });
         say(cm(Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]))));
         return;
