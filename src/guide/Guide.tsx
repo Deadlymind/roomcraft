@@ -49,7 +49,7 @@ function Ways() {
 
 const forms = [
   ["PDF", "The plan to scale on A4, the list of all pieces and a view of the room. Printed at full size it can be measured with a ruler.", ".pdf"],
-  ["Picture", "What the stage shows at that moment: the room from outside, the view from inside, or the plan.", ".png"],
+  ["Picture", "What you see at that moment: the room from outside, the view from inside, or the plan.", ".png"],
   ["3D model", "For Blender and other 3D programs. It is in metres, and every piece is an object with its name.", ".glb"],
   ["Shopping list", "A table with the sizes and colours of all pieces, and which of them you already have.", ".csv"],
   ["Room file", "Everything, to go on with later or on another device.", ".json"],

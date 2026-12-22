@@ -6,6 +6,7 @@ import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
 import { dayAndTime, sizes } from "@/drawing/units";
 import { plural, t } from "@/i18n";
+import { toast } from "@/kit";
 import type { Saved } from "@/room/doc";
 import { type Doc, planOf } from "@/room/plan";
 import { sample, type SampleName, sampleNames } from "@/room/samples";
@@ -42,13 +43,11 @@ function KeptRoom({ one: { at, saved }, onOpen, onRemove }: { one: Kept; onOpen:
   );
 }
 
-type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; /** Why the last file could not be opened. */ problem: { text: string } | null; current: Saved };
+type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; current: Saved };
 
-function Contents({ onClose, onStart, onOpen, onFile, problem, current }: Omit<Props, "open">) {
+function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "open">) {
   useLocale();
   const [kept, setKept] = useState<Kept[] | null>(null);
-  /** What just happened. It stands in the dialog, because nothing outside of it can be clicked meanwhile. */
-  const [said, setSaid] = useState<{ text: string; bad?: boolean; undo?: () => void } | null>(null);
   const load = () =>
     shelf()
       .then(setKept)
@@ -57,27 +56,24 @@ function Contents({ onClose, onStart, onOpen, onFile, problem, current }: Omit<P
   useEffect(() => {
     void load();
   }, []);
-  useEffect(() => {
-    if (problem) setSaid({ ...problem, bad: true });
-  }, [problem]);
   const samples = useMemo(() => sampleNames.map((name) => ({ name, doc: sample(name) })), []);
 
-  /** Changes what is on the shelf, shows it, and says what happened. */
-  const change = async (step: () => Promise<void>, then: typeof said) => {
+  /** Changes what is on the shelf and shows it. Says so when this browser doesn't store anything. */
+  const change = async (step: () => Promise<void>, then?: () => void) => {
     try {
       await step();
       await load();
-      setSaid(then);
+      then?.();
     } catch {
-      setSaid({ text: t("This browser doesn’t allow storing anything here. Download the room file instead."), bad: true });
+      toast.error(t("This browser doesn’t allow storing anything here. Download the room file instead."));
     }
   };
-  const keep = () => change(() => shelve(current), { text: t("Kept a copy on this device") });
+  const keep = () => change(() => shelve(current), () => toast.success(t("Kept a copy on this device")));
   const remove = ({ id, at, saved }: Kept) =>
-    change(() => discard(id), {
-      text: t("Removed {name}", { name: saved.doc.title || t("Room without a name") }),
-      undo: () => void change(() => shelve(saved, at), null),
-    });
+    change(
+      () => discard(id),
+      () => toast(t("Removed {name}", { name: saved.doc.title || t("Room without a name") }), { action: { label: t("Undo"), onClick: () => void change(() => shelve(saved, at)) } }),
+    );
 
   return (
     <>
@@ -121,18 +117,6 @@ function Contents({ onClose, onStart, onOpen, onFile, problem, current }: Omit<P
           </ul>
         )}
       </section>
-      <div className="rooms-said" role="status">
-        {said && (
-          <p className={said.bad ? "bad" : ""} data-user-content="">
-            <span>{said.text}</span>
-            {said.undo && (
-              <button type="button" onClick={said.undo}>
-                {t("Undo")}
-              </button>
-            )}
-          </p>
-        )}
-      </div>
     </>
   );
 }

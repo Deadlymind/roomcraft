@@ -1,6 +1,7 @@
 "use client";
 import { useTheme } from "next-themes";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { keepsUp } from "@/scene/RoomPicture";
 import { Hero } from "./Hero";
 import { House } from "./House";
 import { PlanSection } from "./PlanSection";
@@ -22,7 +23,7 @@ export function Home() {
   };
 
   // The day passes once until the afternoon, in the dark theme until the lamp is on.
-  // After that the sun belongs to the visitor.
+  // After that the sun belongs to the visitor. A device that can't keep up gets the finished picture instead.
   useEffect(() => {
     if (moved.current || !resolvedTheme) return;
     const end = resolvedTheme === "dark" ? evening : afternoon;
@@ -32,8 +33,8 @@ export function Home() {
     }
     const began = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const done = Math.min(1, Math.max(0, (now - began) / 1300));
       if (moved.current) return;
+      const done = keepsUp() ? Math.min(1, Math.max(0, (now - began) / 1300)) : 1;
       setTime(end - 330 * (1 - done) ** 3);
       if (done < 1) frame = requestAnimationFrame(step);
     });

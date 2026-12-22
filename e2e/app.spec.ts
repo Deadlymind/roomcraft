@@ -588,6 +588,14 @@ test.describe("when something goes wrong", () => {
     await expect(message(page, "notes.json can’t be opened")).toBeVisible();
     await snap(page, "app-error");
     await expect(inRoom(page, 2)).toHaveCount(1);
+    // From the dialog as well, and there the message stands in front of it.
+    await page.getByRole("button", { name: "Rooms", exact: true }).click();
+    const rooms = page.getByRole("dialog", { name: "Rooms" });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), rooms.getByRole("button", { name: "Open a room file" }).click()]);
+    await chooser.setFiles({ name: "cat.json", mimeType: "application/json", buffer: Buffer.from("meow") });
+    await expect(rooms.getByText("cat.json can’t be opened")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(rooms).toBeHidden();
     await page.goto("/editor/#room=1damaged");
     await expect(message(page, "The room in this link can’t be opened")).toBeVisible();
     await expect(nameOf(page)).toHaveValue("Lounge");

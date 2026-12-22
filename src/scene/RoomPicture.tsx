@@ -21,6 +21,9 @@ let later: ReturnType<typeof setTimeout> | undefined;
 /** Below 1 on slow devices while something moves. A still picture is always sharp. */
 let quality = 1;
 
+/** Whether this device paints a moving picture smoothly, as far as that has been seen yet. */
+export const keepsUp = (): boolean => quality > 0.6;
+
 const density = (): number => Math.min(2, window.devicePixelRatio || 1);
 const seen = (canvas: HTMLCanvasElement): boolean => {
   const box = canvas.getBoundingClientRect();

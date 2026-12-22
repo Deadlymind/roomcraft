@@ -1,5 +1,6 @@
 // The furnished room as a GLB file: metres, y up, one named object for each piece and one material for each colour.
 import { nameOf } from "@/drawing/names";
+import { t } from "@/i18n";
 import { type Item, type Plan, rectOf } from "@/room/plan";
 import { partsOf } from "@/scene/furniture";
 import type { Vec } from "@/scene/mat";
@@ -110,7 +111,7 @@ export function glb(plan: Plan, title: string, colors: ShellColors): Uint8Array<
     nodes.push(node);
     nodes[0].children?.push(nodes.length - 1);
   };
-  put({ name: "Room shell", mesh: add("Room shell", buildShell(plan, colors)) });
+  put({ name: t("Walls and floor"), mesh: add("Walls and floor", buildShell(plan, colors)) });
   const shapes = new Map<string, number>();
   const meshOf = (item: Item): number => {
     // Four equal chairs share one mesh.

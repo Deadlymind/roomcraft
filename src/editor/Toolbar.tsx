@@ -77,7 +77,7 @@ function Downloads({ files }: { files: Files }) {
           return (
             <>
               {row(<PenTool {...look} />, t("PDF"), t("The plan to scale, the list of pieces and a view of the room"), files.pdf, busy === "pdf")}
-              {row(<Image {...look} />, t("Picture"), t("What the stage shows, as a PNG"), files.picture, busy === "picture")}
+              {row(<Image {...look} />, t("Picture"), t("The view you see now, as a PNG"), files.picture, busy === "picture")}
               {row(<Box {...look} />, t("3D model"), t("A GLB file for Blender and other 3D programs"), files.model, busy === "model")}
               {row(<ShoppingBasket {...look} />, t("Shopping list"), t("A CSV table with all sizes"), files.list)}
               {row(<Copy {...look} />, t("Room file"), t("To go on with later, on any device"), files.room)}

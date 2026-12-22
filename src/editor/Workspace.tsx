@@ -58,7 +58,6 @@ export function Workspace() {
   const [showWays, setShowWays] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [rooms, setRooms] = useState(false);
-  const [problem, setProblem] = useState<{ text: string } | null>(null);
   const locate: Locate = useRef(null);
   const both = comparing && doc.layouts.length > 1;
 
@@ -96,7 +95,7 @@ export function Workspace() {
     const first = (event: KeyboardEvent) => {
       pressed.current = event.key;
       // While a sheet is open, Escape closes it and does nothing else.
-      if (event.key === "Escape" && document.querySelector(":popover-open")) event.stopPropagation();
+      if (event.key === "Escape" && document.querySelector(":popover-open:not(.k-toasts)")) event.stopPropagation();
     };
     window.addEventListener("keydown", first, true);
     return () => window.removeEventListener("keydown", first, true);
@@ -107,9 +106,7 @@ export function Workspace() {
       room.open(await openRoom(file));
       setRooms(false);
     } catch (error) {
-      const [what, why] = [t("{name} can’t be opened", { name: file.name }), error instanceof RoomError ? t(error.message) : t("The browser could not read the file. Choose it again.")];
-      if (rooms) setProblem({ text: `${what}. ${why}` });
-      else toast.error(what, { description: why });
+      toast.error(t("{name} can’t be opened", { name: file.name }), { description: error instanceof RoomError ? t(error.message) : t("The browser could not read the file. Choose it again.") });
     }
   };
   const intake = useIntake({ accept: ".json,application/json", dropText: t("Drop to open the room"), onFiles: ([file]) => void read(file) });
@@ -267,11 +264,7 @@ export function Workspace() {
       </p>
       <Rooms
         open={rooms}
-        problem={problem}
-        onClose={() => {
-          setRooms(false);
-          setProblem(null);
-        }}
+        onClose={() => setRooms(false)}
         onStart={(name) => {
           room.start(name);
           setRooms(false);

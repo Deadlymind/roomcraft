@@ -36,7 +36,7 @@ export default function Page() {
             </div>
             <div>
               <dt>The address of the page you open</dt>
-              <dd>Like every website, the server sees your IP address and which page is asked for. It never sees a room.</dd>
+              <dd>As on every website, the server sees your IP address and which page you open. It never sees a room.</dd>
             </div>
           </dl>
           <p>Nothing else leaves. There are no cookies, no advertising and no statistics about visitors. The nearest city for the sun is guessed from the time zone of your device, and nobody asks for your location.</p>

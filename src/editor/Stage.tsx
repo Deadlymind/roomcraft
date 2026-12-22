@@ -69,7 +69,7 @@ export function Stage({ room, look, sun, patches, ways, showWays, onWays, onMeas
   const hint = tape
     ? t("Drag the two ends of the tape.")
     : view === "inside"
-      ? !look.moved && t("Drag to look round. Tap the floor to walk there.")
+      ? !look.moved && t("Drag to look round. Pick a spot on the floor to walk there.")
       : !picked && (view === "plan" ? t("Drag a piece, a door or a window. Pick one to see its measures.") : t("Drag a piece to move it. Drag beside it to turn the room."));
   /** A button with its name on it. `title` says it in full where one word is short. */
   const tool = (icon: React.ReactNode, name: string, title: string, run: () => void, pressed?: boolean) => (
