@@ -91,6 +91,20 @@ export function resizeRoom(doc: Doc, size: Partial<Pick<Shell, "w" | "d" | "h">>
   return { ...doc, shell: { ...shell, ...next, openings }, layouts };
 }
 
+/** A room that is being resized, and what it was before. */
+export type Resized = { before: Doc; after: Doc };
+
+/**
+ * One more step of resizing. As long as nothing else happens in between, every step starts from the first room:
+ * whatever had to shrink, move or leave its wall comes back when the room grows again.
+ */
+export function resizeOn(last: Resized | null, now: Doc, size: Partial<Pick<Shell, "w" | "d" | "h">>): Resized {
+  const before = last?.after === now ? last.before : now;
+  const { w, d, h } = now.shell;
+  const after = resizeRoom(before, { w, d, h, ...size });
+  return { before, after: after.shell.w === w && after.shell.d === d && after.shell.h === h ? now : after };
+}
+
 /** A second layout to try something else in. It starts as a copy. */
 export const addLayout = (doc: Doc): Doc => (doc.layouts.length > 1 ? doc : { ...doc, layouts: [...doc.layouts, doc.layouts[0].map((one) => ({ ...one }))], active: 1 });
 export const keepLayout = (doc: Doc, at: number): Doc => (doc.layouts.length < 2 ? doc : { ...doc, layouts: [doc.layouts[at]], active: 0 });

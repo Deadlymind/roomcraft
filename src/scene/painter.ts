@@ -59,9 +59,9 @@ export class Painter {
   private sunlit = "";
   private sunMatrix: Mat4 = new Float32Array(16);
 
-  constructor() {
-    this.canvas = document.createElement("canvas");
-    const gl = this.canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
     if (!gl) throw new NoWebGL("WebGL 2 is not available");
     this.gl = gl;
     this.main = this.program(mainVertex, mainFragment);
@@ -377,38 +377,47 @@ export class Painter {
     gl.bindVertexArray(null);
   }
 
-  /** Paints a picture onto a canvas of the page. `density` is device pixels for one CSS pixel. */
-  paint(onto: HTMLCanvasElement, picture: Picture, density: number): void {
+  /**
+   * Paints a picture onto a canvas of the page. `density` is device pixels for one CSS pixel.
+   * False when the graphics card was reset: the canvas then keeps the picture it had.
+   */
+  paint(onto: HTMLCanvasElement, picture: Picture, density: number): boolean {
     const width = Math.max(1, Math.round(picture.camera.width * density));
     const height = Math.max(1, Math.round(picture.camera.height * density));
     this.render(picture, width, height);
+    if (this.gl.isContextLost()) return false;
     if (onto.width !== width || onto.height !== height) {
       onto.width = width;
       onto.height = height;
     }
     const context = onto.getContext("2d");
-    if (!context) return;
+    if (!context) return true;
     context.clearRect(0, 0, width, height);
     context.drawImage(this.canvas, 0, this.canvas.height - height, width, height, 0, 0, width, height);
+    return true;
   }
 }
 
 let shared: Promise<Painter | null> | null = null;
 
+async function begin(canvas: HTMLCanvasElement): Promise<Painter | null> {
+  // A graphics card that was reset forgets everything. Whoever asks for the painter then waits until the
+  // browser hands the card back, which it only does when this event is claimed.
+  const lost = (event: Event) => {
+    event.preventDefault();
+    shared = new Promise((resolve) => canvas.addEventListener("webglcontextrestored", () => resolve(begin(canvas)), { once: true }));
+  };
+  canvas.addEventListener("webglcontextlost", lost, { once: true });
+  try {
+    return await new Painter(canvas).ready();
+  } catch (error) {
+    if (!(error instanceof NoWebGL)) console.error("The scene can't be drawn:", error);
+    return null;
+  }
+}
+
 /** The painter of this page, or null where the browser can't draw in 3D. */
 export function painter(): Promise<Painter | null> {
-  shared ??= (async () => {
-    try {
-      const made = await new Painter().ready();
-      // A graphics card that was reset forgets everything, so the next picture starts afresh.
-      made.canvas.addEventListener("webglcontextlost", () => {
-        shared = null;
-      });
-      return made;
-    } catch (error) {
-      if (!(error instanceof NoWebGL)) console.error("The scene can't be drawn:", error);
-      return null;
-    }
-  })();
+  shared ??= begin(document.createElement("canvas"));
   return shared;
 }

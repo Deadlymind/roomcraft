@@ -18,7 +18,12 @@ const others: Record<string, string> = {
   "America/Argentina/Buenos_Aires": "America/Buenos_Aires",
 };
 
-export const cityOf = (zone: string): string => (zone.split("/").at(-1) ?? "").replaceAll("_", " ");
+/** What maps write differently from the names of the time zones. */
+const names: Record<string, string> = { Bogota: "Bogotá", "Ho Chi Minh": "Ho Chi Minh City", Kiev: "Kyiv", "Sao Paulo": "São Paulo" };
+export const cityOf = (zone: string): string => {
+  const name = (zone.split("/").at(-1) ?? "").replaceAll("_", " ");
+  return names[name] ?? name;
+};
 export const placeOf = (zone: string): Place | undefined => places.find((one) => one.zone === (others[zone] ?? zone));
 
 /** The city of the time zone this device is set to, or Paris when it says nothing useful. */

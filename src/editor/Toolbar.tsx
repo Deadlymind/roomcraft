@@ -119,10 +119,10 @@ export function Toolbar({ room, files, comparing, onCompare, onRooms }: Props) {
       </button>
       <Layouts room={room} comparing={comparing} onCompare={onCompare} />
       <span className="bar-gap" />
-      <button type="button" className="icon-button" onClick={history.undo} disabled={!history.canUndo} aria-label={t("Undo")} title={t("Undo")}>
+      <button type="button" className="icon-button" onClick={history.undo} disabled={!history.canUndo} aria-label={t("Undo")} title={history.canUndo ? t("Undo") : t("Nothing to undo")}>
         <Undo2 {...look} />
       </button>
-      <button type="button" className="icon-button" onClick={history.redo} disabled={!history.canRedo} aria-label={t("Redo")} title={t("Redo")}>
+      <button type="button" className="icon-button" onClick={history.redo} disabled={!history.canRedo} aria-label={t("Redo")} title={history.canRedo ? t("Redo") : t("Nothing to redo")}>
         <Redo2 {...look} />
       </button>
       <button type="button" className="btn quiet" onClick={files.link}>

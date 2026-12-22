@@ -13,6 +13,8 @@ const rough = new Map<HTMLCanvasElement, Picture>();
 /** These stand still now, however short ago they moved. */
 const still = new Set<HTMLCanvasElement>();
 const lastPaint = new WeakMap<HTMLCanvasElement, number>();
+/** What each canvas shows, for the case that the browser throws the picture away. */
+const shown = new WeakMap<HTMLCanvasElement, Picture>();
 let frame = 0;
 let polish: ReturnType<typeof setTimeout> | undefined;
 let later: ReturnType<typeof setTimeout> | undefined;
@@ -31,7 +33,12 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
   pending.delete(canvas);
   lastPaint.set(canvas, now);
   if (!brush) canvas.dispatchEvent(new Event("nopicture"));
-  else brush.paint(canvas, picture, density() * (moving ? quality : 1));
+  else if (!brush.paint(canvas, picture, density() * (moving ? quality : 1))) {
+    // The graphics card was reset. The painter comes back with it, and then this picture is due again.
+    pending.set(canvas, picture);
+    setTimeout(ask, 100);
+    return;
+  }
   if (moving && quality < 1) rough.set(canvas, picture);
   else rough.delete(canvas);
   // When the next frame is late, the picture was too large for this device. When it is very late, much too large.
@@ -119,6 +126,7 @@ export function RoomPicture({ picture, className = "", onBroken }: Props) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !picture) return;
+    shown.set(canvas, picture);
     pending.set(canvas, picture);
     ask();
   }, [picture]);
@@ -130,9 +138,17 @@ export function RoomPicture({ picture, className = "", onBroken }: Props) {
       setBroken(true);
       tell.current?.();
     };
+    const again = () => {
+      const lost = shown.get(canvas);
+      if (!lost) return;
+      pending.set(canvas, lost);
+      ask();
+    };
     canvas.addEventListener("nopicture", fail);
+    canvas.addEventListener("contextrestored", again);
     return () => {
       canvas.removeEventListener("nopicture", fail);
+      canvas.removeEventListener("contextrestored", again);
       pending.delete(canvas);
       rough.delete(canvas);
       still.delete(canvas);

@@ -8,7 +8,7 @@ import { clock, cm, together } from "@/drawing/units";
 import { t } from "@/i18n";
 import { sunny } from "@/room/catalog";
 import { nameOfColor, paintsFor } from "@/room/colors";
-import { changeItem, changeOpening, resizeItem } from "@/room/edit";
+import { changeItem, resizeItem } from "@/room/edit";
 import { isWay, lengthOf, openingSize } from "@/room/openings";
 import { fit, footprint, type Item, limits, type Opening, type OpeningKind, openingKinds, type Side } from "@/room/plan";
 import type { Span } from "@/room/sun";
@@ -112,8 +112,8 @@ const sideNames: Record<Side, string> = { top: "Upper wall", right: "Right wall"
 
 function OpeningPanel({ opening, room }: { opening: Opening; room: RoomState }) {
   useLocale();
-  const { plan, edit } = room;
-  const change = (next: Partial<Opening>, label?: string) => edit((from) => changeOpening(from, opening.id, (one) => ({ ...one, ...next })), label && `${label} opening ${opening.id}`);
+  const { plan } = room;
+  const change = (next: Partial<Opening>, label?: string) => room.changeHole(opening.id, next, label);
   const long = lengthOf(plan, opening.side);
   const level = opening.side === "top" || opening.side === "bottom";
   const single = opening.kind === "Door" || (opening.kind === "Glass door" && opening.w <= 115) || (opening.kind === "Window" && opening.w < 108);

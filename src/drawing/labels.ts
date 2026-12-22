@@ -13,7 +13,7 @@ function lengthOf(text: string): number {
 }
 
 /** The largest type, in centimetres of the plan, in which a name fits a piece. */
-export const labelSize = (name: string, w: number, d: number): number => Math.min((w * 0.86) / lengthOf(name), d * 0.34);
+export const labelSize = (name: string, w: number, d: number): number => Math.min((w * 0.86) / lengthOf(name), d * 0.5);
 
 type Label = { /** The middle of the text. */ x: number; y: number; size: number; /** Along an upright piece a name is read from the right. */ turn: 0 | -90 };
 

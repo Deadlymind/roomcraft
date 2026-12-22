@@ -51,13 +51,13 @@ export async function sheetPicture({ box, marks }: Sheet, scale: number, backgro
   return blobOf(canvas);
 }
 
-/** Paints a view of the room on a coloured ground. `make` gives the camera for a size. Null when the browser can't draw in 3D. */
+/** Paints a view of the room on a coloured ground. `make` gives the camera for a size. Null when the browser can't draw in 3D, or not at the moment. */
 export async function roomPicture(make: (width: number, height: number) => { camera: Camera; picture: Omit<Picture, "camera"> }, size: { width: number; height: number }, background: string, type = "image/png"): Promise<Blob | null> {
   const brush = await painter();
   if (!brush) return null;
   const { camera, picture } = make(size.width, size.height);
   const scene = document.createElement("canvas");
-  brush.paint(scene, { ...picture, camera }, 1);
+  if (!brush.paint(scene, { ...picture, camera }, 1)) return null;
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;

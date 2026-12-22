@@ -98,6 +98,7 @@
   padding: 10px var(--pad);
   background: var(--cut);
   color: var(--on-cut);
+  text-wrap: balance;
 }
 .hero-foot .for-finger {
   display: none;
@@ -390,8 +391,11 @@
   .sketch {
     display: none;
   }
+  /* The wall begins 92 px from the top, however wide the screen is (see heroCamera). */
   .sketch.tall {
     display: block;
+    top: calc(92px - 23.59vw);
+    height: calc(100% - 92px + 23.59vw);
   }
   .hero-words,
   .bright .hero-words,
@@ -438,6 +442,27 @@
   }
   .measured-plan {
     margin-inline: calc(8px - var(--pad));
+  }
+}
+/* Small tablets: the headline takes two lines, and the room the rest of the first screen. */
+@media (min-width: 621px) and (max-width: 859px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - var(--head));
+  }
+  .hero-words h1 {
+    font-size: 7.8vw;
+  }
+  .hero-stage {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 80vw;
+    max-height: 125vw;
+  }
+  .hero-stage .room-picture {
+    position: absolute;
+    inset: 0;
   }
 }
 @media (max-width: 620px) {

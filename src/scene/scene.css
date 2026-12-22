@@ -76,6 +76,10 @@
   cursor: grab;
   touch-action: none;
 }
+.floor-tape circle:focus-visible {
+  outline: none;
+  stroke-width: 7;
+}
 .floor-tape text {
   fill: #14392f;
   paint-order: stroke;

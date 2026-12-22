@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pack, parseRoom, readSaved, RoomError, roomFile } from "./doc";
+import { openRoom, pack, parseRoom, readSaved, RoomError, roomFile } from "./doc";
 import { addLayout } from "./edit";
 import { fromHash, hasRoom, toHash } from "./link";
 import { piece } from "./plan";
@@ -17,7 +17,12 @@ const file = (change: (room: Loose & { room: Loose; sun: Loose; layouts: Loose[]
 describe("room files", () => {
   it.each(sampleNames)("%s comes back as it was", async (name) => {
     const one = { doc: sample(name), time: 613 };
-    expect(parseRoom(await roomFile(one).text())).toEqual(one);
+    expect(await openRoom(roomFile(one))).toEqual(one);
+  });
+
+  it("of a size that no room has are not even read", async () => {
+    const film = { size: 4e9, text: () => Promise.reject(new Error("read")) } as unknown as Blob;
+    await expect(openRoom(film)).rejects.toThrow(RoomError);
   });
 
   it("keep both layouts, names, and what is already there", () => {
@@ -56,6 +61,13 @@ describe("room files", () => {
       (data) => Object.assign(data, { layouts: [Array.from({ length: 81 }, (_, i) => piece("Chair", i + 1, 0, 0))] }),
     ];
     for (const change of bad) expect(() => parseRoom(file(change)), String(change)).toThrow(RoomError);
+  });
+
+  it("are refused when two doors are in the same place", () => {
+    const door = (id: number, at: number) => ({ id, kind: "Door", side: "bottom", at, w: 90, h: 205, sill: 0 });
+    const withDoors = (...at: number[]) => file(({ room }) => Object.assign(room, { openings: at.map((one, index) => door(index + 1, one)) }));
+    expect(() => parseRoom(withDoors(100, 150))).toThrow(/same place/);
+    expect(parseRoom(withDoors(100, 200)).doc.shell.openings).toHaveLength(2);
   });
 
   it("turned pieces must fit through as they stand", () => {

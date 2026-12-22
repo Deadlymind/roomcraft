@@ -62,25 +62,22 @@ function Contents({ onClose, onStart, onOpen, onFile, problem, current }: Omit<P
   }, [problem]);
   const samples = useMemo(() => sampleNames.map((name) => ({ name, doc: sample(name) })), []);
 
-  const keep = async () => {
+  /** Changes what is on the shelf, shows it, and says what happened. */
+  const change = async (step: () => Promise<void>, then: typeof said) => {
     try {
-      await shelve(current);
+      await step();
       await load();
-      setSaid({ text: t("Kept a copy on this device") });
+      setSaid(then);
     } catch {
       setSaid({ text: t("This browser doesn’t allow storing anything here. Download the room file instead."), bad: true });
     }
   };
-  const remove = async ({ id, at, saved }: Kept) => {
-    await discard(id);
-    await load();
-    const back = async () => {
-      setSaid(null);
-      await shelve(saved, at);
-      await load();
-    };
-    setSaid({ text: t("Removed {name}", { name: saved.doc.title || t("Room without a name") }), undo: () => void back() });
-  };
+  const keep = () => change(() => shelve(current), { text: t("Kept a copy on this device") });
+  const remove = ({ id, at, saved }: Kept) =>
+    change(() => discard(id), {
+      text: t("Removed {name}", { name: saved.doc.title || t("Room without a name") }),
+      undo: () => void change(() => shelve(saved, at), null),
+    });
 
   return (
     <>

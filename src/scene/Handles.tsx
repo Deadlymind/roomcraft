@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { Choice, Grip, Hold, Tape } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
+import { tapeButton } from "@/drawing/tape";
 import { cm, whole } from "@/drawing/units";
 import { t } from "@/i18n";
 import { roleOf } from "@/room/catalog";
@@ -167,8 +168,8 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
       {tape && ends && ends[0][2] > 5 && ends[1][2] > 5 && (
         <g className="floor-tape">
           <path d={`M${ends[0][0]} ${ends[0][1]}L${ends[1][0]} ${ends[1][1]}`} />
-          {ends.map(([x, y], index) => (
-            <circle key={index ? "b" : "a"} data-grip={index ? "b" : "a"} cx={x} cy={y} r="11" />
+          {(["a", "b"] as const).map((end, index) => (
+            <circle key={end} data-grip={end} cx={ends[index][0]} cy={ends[index][1]} r="11" {...tapeButton(tape, end, hold)} />
           ))}
           <text x={(ends[0][0] + ends[1][0]) / 2} y={(ends[0][1] + ends[1][1]) / 2 - 10} textAnchor="middle">
             {t("{size} cm", { size: whole(Math.hypot(tape.b[0] - tape.a[0], tape.b[1] - tape.a[1])) })}

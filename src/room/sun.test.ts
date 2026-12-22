@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaOf } from "./geometry";
-import { guessPlace, placeOf, places } from "./places";
+import { cityOf, guessPlace, placeOf, places } from "./places";
 import { piece, type Place, type Plan, planOf, type Sky } from "./plan";
 import { sample } from "./samples";
 import { dateOf, dayOf, daylight, offsetOf, patchesOf, sunAt, sunlit, sunOn, sunYear } from "./sun";
@@ -157,6 +157,7 @@ describe("the place", () => {
     expect(guessPlace("Asia/Tokyo").lat).toBe(35.7);
     expect(guessPlace("Europe/Kyiv").zone).toBe("Europe/Kiev");
     expect(guessPlace("UTC").zone).toBe("Europe/Paris");
+    expect(["Europe/Kiev", "America/Sao_Paulo", "America/New_York"].map(cityOf)).toEqual(["Kyiv", "São Paulo", "New York"]);
     for (const one of places) {
       expect(Math.abs(one.lat), one.zone).toBeLessThan(90);
       expect(Math.abs(one.lon), one.zone).toBeLessThanOrEqual(180);

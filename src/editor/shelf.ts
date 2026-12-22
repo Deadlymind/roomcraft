@@ -1,9 +1,12 @@
 // The rooms somebody has worked on before, kept in this browser.
 import { readKey, removeKey, writeKey } from "@/kit";
+import { asideOf } from "@/kit/keep";
 import { pack, readSaved, type Saved } from "@/room/doc";
 
 /** Where the room in the editor is kept, and where the one of the first version was for as long as its tab was open. */
 export const draftKey = "room";
+/** The kit puts the room of a second tab here, so that neither overwrites the other. */
+const otherTab = asideOf(draftKey);
 export const oldDraft = "roomcraft.draft.v1";
 const key = "rooms";
 const most = 12;
@@ -37,20 +40,21 @@ export async function shelve(saved: Saved, at = Date.now()): Promise<void> {
   );
 }
 
-/** The room in the editor, or null when nobody has worked on one. */
-export async function current(): Promise<Kept | null> {
-  const draft = await readKey<{ at: number; value: unknown }>(draftKey);
-  if (!draft) return null;
-  try {
-    return { id: draftKey, at: draft.at, saved: readSaved(draft.value) };
-  } catch {
-    return null;
-  }
+/** The room in the editor, and the one of another tab when there were two. */
+export async function drafts(): Promise<Kept[]> {
+  const found = await Promise.all([draftKey, otherTab].map(async (id) => ({ id, draft: await readKey<{ at: number; value: unknown }>(id) })));
+  return found.flatMap(({ id, draft }) => {
+    try {
+      return draft ? [{ id, at: draft.at, saved: readSaved(draft.value) }] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** Removes every room from this browser. What it returns puts them back. */
 export async function clearRooms(): Promise<() => Promise<void>> {
-  const before = await Promise.all([draftKey, key].map(async (name) => [name, await readKey(name)] as const));
+  const before = await Promise.all([draftKey, otherTab, key].map(async (name) => [name, await readKey(name)] as const));
   for (const [name] of before) await removeKey(name);
   window.sessionStorage.removeItem(oldDraft);
   return async () => {

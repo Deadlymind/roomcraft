@@ -1,8 +1,10 @@
 "use client";
 // The two layouts of a room side by side, seen from the same spot at the same time of day.
 import { useTheme } from "next-themes";
-import { useMemo, useRef } from "react";
-import { area, cm, whole } from "@/drawing/units";
+import { useMemo, useRef, useState } from "react";
+import { scaleFor } from "@/drawing/around";
+import { PlanDrawing } from "@/drawing/PlanDrawing";
+import { area, cm, sizes, whole } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import { inspect } from "@/room/checks";
 import { type Doc, planOf } from "@/room/plan";
@@ -23,7 +25,10 @@ function Half({ doc, at, sun, look, onEdit, onKeep }: Props & { at: number }) {
   const plan = useMemo(() => planOf(doc, at), [doc, at]);
   const found = useMemo(() => inspect(plan), [plan]);
   const { orbit, setOrbit } = look;
-  const marks = useMemo(() => found.passages.filter((one) => one.narrow).map((one) => one.area), [found]);
+  const narrow = useMemo(() => found.passages.filter((one) => one.narrow), [found]);
+  const marks = useMemo(() => narrow.map((one) => one.area), [narrow]);
+  /** The browser can't draw in 3D, so the plans are compared. */
+  const [flat, setFlat] = useState(false);
   const picture = useMemo<Picture | null>(() => size && { plan, camera: orbitCamera(plan, orbit, size.width, size.height, 0.04), sun, marks, colors: colorsFor(dark) }, [plan, orbit, size, sun, marks, dark]);
   const last = useRef<[number, number] | null>(null);
   const letter = at ? "B" : "A";
@@ -51,7 +56,7 @@ function Half({ doc, at, sun, look, onEdit, onKeep }: Props & { at: number }) {
           setOrbit((now) => orbitBy(now, (before[0] - event.clientX) * 0.35, (event.clientY - before[1]) * 0.3));
         }}
       >
-        <RoomPicture picture={picture} />
+        {flat && size ? <PlanDrawing plan={plan} scale={scaleFor(plan, size.width, size.height, "none", 6)} margin={6} ways={narrow} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} /> : <RoomPicture picture={picture} onBroken={() => setFlat(true)} />}
       </div>
       <dl data-user-content="">
         {facts.map(([term, value]) => (

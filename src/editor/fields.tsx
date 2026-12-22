@@ -95,13 +95,13 @@ export function TimeField({ label, value, onChange, className = "" }: { label: s
 }
 
 /** A slider with its number beside it. */
-export function Slider({ label, value, min, max, step = 1, unit, onChange, text }: NumberProps & { /** The value in words. */ text?: string }) {
+export function Slider({ label, value, min, max, step = 1, unit, onChange }: NumberProps) {
   useLocale();
   const id = useId();
   return (
     <div className="slider">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} aria-valuetext={text} />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} />
       <NumberField label={label} value={value} min={min} max={max} step={step} unit={unit} quiet onChange={onChange} />
     </div>
   );

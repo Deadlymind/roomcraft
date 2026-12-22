@@ -113,6 +113,10 @@ h3 {
 p {
   text-wrap: pretty;
 }
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 ul,
 ol {
   padding: 0;

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
 import { dayAndTime, sizes } from "@/drawing/units";
-import { clearRooms, current, draftKey, type Kept, shelf } from "@/editor/shelf";
+import { clearRooms, draftKey, drafts, type Kept, shelf } from "@/editor/shelf";
 import { t } from "@/i18n";
 import { planOf } from "@/room/plan";
 import { useLocale } from "@/use-locale";
@@ -35,8 +35,7 @@ export function SavedRooms() {
 
   const load = useCallback(async () => {
     try {
-      const [now, others] = await Promise.all([current(), shelf()]);
-      setRooms(now ? [now, ...others] : others);
+      setRooms((await Promise.all([drafts(), shelf()])).flat());
     } catch {
       setRefused(true);
       setRooms([]);

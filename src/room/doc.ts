@@ -1,9 +1,9 @@
 // Room files. Version 2 carries the openings, the sun and a second layout; files of version 1,
 // which held only the furniture, still open.
 import { catalog, isKind, type Kind } from "./catalog";
-import { fitOpening, lengthOf, openingSize } from "./openings";
+import { fitOpening, freeOpening, lengthOf, openingSize } from "./openings";
 import { guessPlace } from "./places";
-import { type Doc, footprint, type Item, limits, type Opening, openingKinds, patterns, type Place, sides } from "./plan";
+import { type Doc, footprint, type Item, limits, type Opening, openingKinds, patterns, type Place, type Shell, sides } from "./plan";
 import { today } from "./sun";
 
 /** A room and the time of day it is looked at. */
@@ -69,6 +69,19 @@ function readOpening(value: unknown, room: { w: number; d: number; h: number }, 
   return fitOpening({ id, kind, side, at, w, h, sill, hinge, swing }, room);
 }
 
+function readOpenings(value: unknown, room: Omit<Shell, "openings">): Opening[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > limits.openings) return fail(wrongFile);
+  const taken = new Set<number>();
+  const openings: Opening[] = [];
+  for (const one of value) {
+    const opening = readOpening(one, room, taken);
+    if (freeOpening(opening, { ...room, openings })?.at !== opening.at) return fail("This room file is damaged: two doors or windows are in the same place.");
+    openings.push(opening);
+  }
+  return openings;
+}
+
 function readPlace(value: Loose): Place {
   const { lat, lon, zone } = value;
   if (!isNumber(lat, -90, 90) || !isNumber(lon, -180, 180)) return guessPlace();
@@ -106,19 +119,16 @@ export function readSaved(value: unknown, short = false): Saved {
   if (!isObject(room) || !isObject(sun) || !Array.isArray(layouts) || layouts.length < 1 || layouts.length > 2) return fail(wrongFile);
   if (!isWhole(room.w, ...limits.side) || !isWhole(room.d, ...limits.side) || !isWhole(room.h, ...limits.height) || !isColor(room.wall) || !isColor(room.floor))
     return fail("This room file is damaged: the room has an impossible size or colour.");
-  const size = { w: room.w, d: room.d, h: room.h };
-  const list = room.openings === undefined ? [] : room.openings;
-  if (!Array.isArray(list) || list.length > limits.openings) return fail(wrongFile);
-  const taken = new Set<number>();
+  const shell: Omit<Shell, "openings"> = { w: room.w, d: room.d, h: room.h, floor: room.floor, pattern: patterns.find((one) => one === room.pattern) ?? "boards", wall: room.wall };
   return {
     doc: {
       title: line(value.title, limits.title),
-      shell: { ...size, floor: room.floor, pattern: patterns.find((one) => one === room.pattern) ?? "boards", wall: room.wall, openings: list.map((one) => readOpening(one, size, taken)) },
+      shell: { ...shell, openings: readOpenings(room.openings, shell) },
       sky: { north: isWhole(sun.north, 0, 359) ? sun.north : 180, day: isWhole(sun.day, 1, 365) ? sun.day : today(), place: readPlace(sun) },
-      layouts: layouts.map((one) => readItems(one, size, short)),
+      layouts: layouts.map((one) => readItems(one, shell, short)),
       active: value.active === 1 && layouts.length === 2 ? 1 : 0,
     },
-    time: isWhole(sun.time, 0, 1440) ? sun.time : 780,
+    time: isWhole(sun.time, 0, 1439) ? sun.time : 780,
   };
 }
 
@@ -132,6 +142,11 @@ export function parseRoom(text: string): Saved {
     return fail(wrongFile);
   }
   return readSaved(value);
+}
+
+/** The room in a file. No room is a megabyte large, so whatever is larger is not even read. */
+export async function openRoom(file: Blob): Promise<Saved> {
+  return file.size > 1_000_000 ? fail(wrongFile) : parseRoom(await file.text());
 }
 
 /** The room as plain data. In short form it leaves out what is as in the catalogue. */

@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 import { type Command, toast, useCommands, useIntake } from "@/kit";
 import { sunny } from "@/room/catalog";
 import { inspect } from "@/room/checks";
-import { parseRoom, RoomError } from "@/room/doc";
+import { openRoom, RoomError } from "@/room/doc";
 import { keepLayout } from "@/room/edit";
 import { patchesOf, sunAt, sunOn } from "@/room/sun";
 import { useLocale } from "@/use-locale";
@@ -104,7 +104,7 @@ export function Workspace() {
 
   const read = async (file: File) => {
     try {
-      room.open(parseRoom(await file.text()));
+      room.open(await openRoom(file));
       setRooms(false);
     } catch (error) {
       const [what, why] = [t("{name} can’t be opened", { name: file.name }), error instanceof RoomError ? t(error.message) : t("The browser could not read the file. Choose it again.")];
@@ -188,7 +188,7 @@ export function Workspace() {
     next.click();
   };
 
-  const { savedAt, refused } = room.draft;
+  const { savedAt, refused, pending } = room.draft;
   const smallPlan = look.view !== "plan";
   // The Tab key goes through the large view only.
   const second = { ...room.hold, key: undefined };
@@ -257,9 +257,9 @@ export function Workspace() {
           ) : (
             <PiecePanel room={room} spans={spans} onSun={() => setTab("sun")} />
           )}
-          <output className="kept" data-user-content="">
-            {refused ? t("This browser doesn’t keep drafts. Download the room file before you leave.") : savedAt ? t("Kept on this device at {time}", { time: clock(new Date(savedAt).getHours() * 60 + new Date(savedAt).getMinutes()) }) : ""}
-          </output>
+          <p className="kept" role={refused ? "status" : undefined} data-user-content="">
+            {refused ? t("This browser doesn’t keep drafts. Download the room file before you leave.") : pending ? t("Saving") : savedAt ? t("Saved on this device at {time}", { time: clock(new Date(savedAt).getHours() * 60 + new Date(savedAt).getMinutes()) }) : ""}
+          </p>
         </div>
       </aside>
       <p className="unseen" aria-live="polite" data-user-content="">

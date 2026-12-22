@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, addLayout, addOpening, changeItem, changeOpening, copyItem, keepLayout, removeItem, removeOpening, resizeItem, resizeRoom, withItems } from "./edit";
+import { addItem, addLayout, addOpening, changeItem, changeOpening, copyItem, keepLayout, removeItem, removeOpening, resizeItem, resizeOn, resizeRoom, withItems } from "./edit";
 import { type Doc, limits, overlaps, piece, planOf, rectOf } from "./plan";
 import { sample } from "./samples";
 
@@ -67,6 +67,20 @@ describe("editing a room", () => {
       expect(one.h).toBeLessThanOrEqual(200);
     }
     for (const one of tiny.shell.openings) expect(one.sill + one.h).toBeLessThanOrEqual(200);
+  });
+
+  it("gives everything back when a room that was made smaller grows again", () => {
+    // With a second window in its upper wall, which a narrow room has no space for.
+    const start = addOpening(lounge, "Window")?.doc ?? lounge;
+    const small = resizeOn(null, start, { w: 160 });
+    expect(small.after.shell.openings.length).toBeLessThan(start.shell.openings.length);
+    const lower = resizeOn(small, small.after, { h: 210 });
+    const wide = resizeOn(lower, lower.after, { w: 720 });
+    expect(resizeOn(wide, wide.after, { h: 280 }).after).toEqual(start);
+    // Whatever happens in between counts: from there on a new resizing begins.
+    const without = removeItem(small.after, 2);
+    expect(items(resizeOn(small, without, { w: 720 }).after).some((one) => one.id === 2)).toBe(false);
+    expect(resizeOn(null, start, { w: 720 }).after).toBe(start);
   });
 
   it("moves a window only where there is space for it", () => {

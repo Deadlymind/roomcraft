@@ -1,6 +1,6 @@
 "use client";
 // Where the room stands under the sky, and when the sun reaches a piece.
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { nameOf, numbered } from "@/drawing/names";
 import { calendarDay, clock, whole } from "@/drawing/units";
 import { YearChart } from "@/drawing/YearChart";
@@ -8,9 +8,9 @@ import { plural, t } from "@/i18n";
 import { sunny } from "@/room/catalog";
 import { byName, cityOf } from "@/room/places";
 import type { Plan, Sky } from "@/room/plan";
-import { dayOf, daylight, type Sun, sunYear, today } from "@/room/sun";
+import { dateOf, dayOf, daylight, type Sun, sunYear, today } from "@/room/sun";
 import { useLocale } from "@/use-locale";
-import { Slider } from "./fields";
+import { NumberField, Slider } from "./fields";
 import type { RoomState } from "./useRoom";
 
 /** Whole sentences, because directions change their form in many languages. */
@@ -65,6 +65,24 @@ function Compass({ plan, north, sun, onNorth }: { plan: Plan; north: number; sun
   );
 }
 
+/** The year as a slider, and the day of the month beside it. */
+function DaySlider({ day, onChange }: { day: number; onChange: (day: number) => void }) {
+  useLocale();
+  const id = useId();
+  const date = dateOf(day);
+  const month = date.getUTCMonth() + 1;
+  const last = month === 12 ? 31 : dayOf(month + 1, 1) - dayOf(month, 1);
+  return (
+    <div className="slider">
+      <label htmlFor={id} data-user-content="">
+        {t("Day: {day}", { day: calendarDay(day) })}
+      </label>
+      <input id={id} type="range" min={1} max={365} value={day} onChange={(event) => onChange(Number(event.currentTarget.value))} aria-valuetext={calendarDay(day)} />
+      <NumberField label={t("Day of the month")} quiet value={date.getUTCDate()} min={1} max={last} unit="" onChange={(value) => onChange(dayOf(month, value))} />
+    </div>
+  );
+}
+
 export function SunPanel({ room, sun }: { room: RoomState; sun: Sun }) {
   useLocale();
   const { doc, plan, time, item, edit, setTime } = room;
@@ -111,7 +129,7 @@ export function SunPanel({ room, sun }: { room: RoomState; sun: Sun }) {
         </select>
       </label>
       <div className="day">
-        <Slider label={t("Day: {day}", { day: calendarDay(sky.day) })} value={sky.day} min={1} max={365} unit="" text={calendarDay(sky.day)} onChange={(day) => change({ day }, "day")} />
+        <DaySlider day={sky.day} onChange={(day) => change({ day }, "day")} />
         <div className="day-picks">
           <button type="button" onClick={() => change({ day: today() })}>
             Today

@@ -2,16 +2,17 @@
 // The room somebody works on: what is in it, what is selected, and everything that can happen to it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Choice, Hold, Tape } from "@/drawing/hold";
+import { cm } from "@/drawing/units";
 import { t } from "@/i18n";
 import { toast, useDraft, useHistory } from "@/kit";
 import type { Kind } from "@/room/catalog";
 import { pack, parseRoom, readSaved, type Saved } from "@/room/doc";
-import { addItem, addOpening, changeItem, changeOpening, copyItem, type Made, removeItem, removeOpening } from "@/room/edit";
+import { addItem, addOpening, changeItem, changeOpening, copyItem, type Made, removeItem, removeOpening, type Resized, resizeOn } from "@/room/edit";
 import { clamp } from "@/room/geometry";
 import { fromHash, hasRoom } from "@/room/link";
 import { dragOpening, lengthOf } from "@/room/openings";
 import { guessPlace } from "@/room/places";
-import { type Doc, fit, type Item, limits, type OpeningKind, type Plan, planOf, settle, turn } from "@/room/plan";
+import { type Doc, fit, type Item, limits, type Opening, type OpeningKind, type Plan, planOf, settle, type Shell, turn } from "@/room/plan";
 import { sample, type SampleName, sampleNames } from "@/room/samples";
 import { useLocale } from "@/use-locale";
 import { draftKey, oldDraft, shelve } from "./shelf";
@@ -75,64 +76,72 @@ export function useRoom() {
   );
   const start = useCallback((name: SampleName) => open({ doc: sample(name, guessPlace(), t(name)), time: firstTime }), [open]);
 
-  // Work from the last visit, unless the address brings a room along.
-  const arriving = useRef(false);
-  const draft = useDraft(draftKey, useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => {
+  /** Whether the address brings a room along. For a link that is only known once it has been unpacked. */
+  const arriving = useRef<Promise<boolean>>(Promise.resolve(false));
+  // Work from the last visit. When a link comes first, it goes on the shelf. The version of another
+  // tab, which the kit offers afterwards, opens in any case.
+  const resume = async (value: unknown) => {
     let saved: Saved;
     try {
       saved = readSaved(value);
     } catch {
       return;
     }
-    if (arriving.current) {
-      void shelve(saved)
-        .then(() => toast.success(t("Your last room is kept under “Rooms”.")))
-        .catch(() => undefined);
+    const late = await arriving.current;
+    arriving.current = Promise.resolve(false);
+    if (late) {
+      await shelve(saved).then(
+        () => toast.success(t("Your last room is kept under “Rooms”.")),
+        () => undefined,
+      );
       return;
     }
     history.reset(saved.doc);
     setTimeNow(saved.time);
     choose(null);
+    setTape(null);
     setWorth(true);
     setVisit((before) => ({ count: before.count + 1, inside: false }));
-  });
+  };
+  const draft = useDraft(draftKey, useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => void resume(value));
 
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
   });
   useEffect(() => {
-    const read = async () => {
-      const { hash } = window.location;
-      const name = sampleNames.find((one) => hash === `#start=${one}`);
-      if (!name && !hasRoom(hash)) return;
-      arriving.current = true;
-      // The address goes back to normal, so that a reload shows the work and not the link again.
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      if (name) {
-        openRef.current({ doc: sample(name, guessPlace(), t(name)), time: firstTime }, { fresh: true, inside: name !== "Empty" });
-        return;
-      }
+    const unpack = async (hash: string) => {
       try {
         const saved = await fromHash(hash);
         if (saved) openRef.current(saved, { fresh: true });
+        return Boolean(saved);
       } catch (error) {
-        arriving.current = false;
         toast.error(t("The room in this link can’t be opened"), { description: error instanceof Error ? t(error.message) : undefined });
+        return false;
       }
     };
-    void read();
+    /** Opens what the address names, and says whether it names anything. */
+    const read = (): boolean => {
+      const { hash } = window.location;
+      const name = sampleNames.find((one) => hash === `#start=${one}`);
+      if (!name && !hasRoom(hash)) return false;
+      // The address goes back to normal, so that a reload shows the work and not the link again.
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      if (name) openRef.current({ doc: sample(name, guessPlace(), t(name)), time: firstTime }, { fresh: true, inside: name !== "Empty" });
+      arriving.current = name ? Promise.resolve(true) : unpack(hash);
+      return true;
+    };
+    const came = read();
     // Rooms of the previous version were kept for as long as the tab was open.
     try {
       const old = window.sessionStorage.getItem(oldDraft);
-      if (old && !arriving.current) openRef.current(parseRoom(old), { fresh: true });
+      if (old && !came) openRef.current(parseRoom(old), { fresh: true });
       window.sessionStorage.removeItem(oldDraft);
     } catch {
       // Nothing usable in it.
     }
-    const change = () => void read();
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
   }, []);
 
   // Until somebody changes something, the first room lies where the visitor lives and is named in their language.
@@ -170,6 +179,19 @@ export function useRoom() {
     if (turn(item, plan) === item) toast.error(t("This piece is too long to turn it in this room."));
   };
 
+  const resized = useRef<Resized | null>(null);
+  const resize = (size: Partial<Pick<Shell, "w" | "d" | "h">>) => {
+    const next = resizeOn(resized.current, now, size);
+    resized.current = next;
+    edit(() => next.after, "room size");
+    if (next.after.shell.openings.length < now.shell.openings.length) toast(t("A door or a window no longer fits and was left out. It comes back when the room gets larger again."), { id: "left-out" });
+  };
+  const changeHole = (id: number, next: Partial<Opening>, label?: string) => {
+    const step = (from: Doc) => changeOpening(from, id, (one) => ({ ...one, ...next }));
+    if (step(now) === now) toast.error(t("There is no space for that on this wall. Move or remove what is beside it first."), { id: "full-wall" });
+    else edit(step, label && `${label} opening ${id}`);
+  };
+
   const nudge = (which: Choice, dx: number, dy: number) => {
     const next = (from: Doc) =>
       which.type === "item"
@@ -186,12 +208,16 @@ export function useRoom() {
     choose,
     drag: (grip, x, y, from) => {
       if (grip.type === "tape") {
-        const spot = [clamp(Math.round(x), 0, plan.w), clamp(Math.round(y), 0, plan.d)] as const;
-        setTape((before) => before && { ...before, [grip.end]: spot });
+        if (!tape) return;
+        const { a, b } = { ...tape, [grip.end]: [clamp(Math.round(x), 0, plan.w), clamp(Math.round(y), 0, plan.d)] };
+        setTape({ a, b });
+        say(cm(Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]))));
         return;
       }
       const base = moving.current ?? now;
-      const next = grip.type === "item" ? changeItem(base, grip.id, (one, room) => settle(one, room, x - from[0], y - from[1], snap)) : changeOpening(base, grip.id, (one, room) => dragOpening(one, room, [x, y], from[0]));
+      // On its way past a short wall a wide opening gets narrower, but only as long as it is there.
+      const wide = now.shell.openings.find((one) => one.id === grip.id)?.w;
+      const next = grip.type === "item" ? changeItem(base, grip.id, (one, room) => settle(one, room, x - from[0], y - from[1], snap)) : changeOpening(base, grip.id, (one, room) => dragOpening({ ...one, w: wide ?? one.w }, room, [x, y], from[0]));
       moving.current = next;
       setLive(next);
     },
@@ -235,10 +261,11 @@ export function useRoom() {
       setLive(next);
     },
     drop: () => {
+      if (!carry.current && plan.items.length >= limits.items) toast.error(full());
       carry.current = null;
       hold.drop();
     },
   };
 
-  return { doc, plan, now, history, edit, time, setTime, choice, choose, item, opening, snap, setSnap, tape, setTape, open, start, add, addHole, duplicate, remove, turnIt, nudge, hold, bring, draft, said, visit };
+  return { doc, plan, now, history, edit, time, setTime, choice, choose, item, opening, snap, setSnap, tape, setTape, open, start, add, addHole, changeHole, resize, duplicate, remove, turnIt, nudge, hold, bring, draft, said, visit };
 }

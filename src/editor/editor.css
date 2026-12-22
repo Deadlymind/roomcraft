@@ -324,9 +324,16 @@
   cursor: grab;
   touch-action: none;
 }
-.half-view .room-picture {
+.half-view .room-picture,
+.half-view .plan {
   position: absolute;
   inset: 0;
+}
+.half-view .plan {
+  margin: auto;
+}
+.half-view:has(.plan) {
+  cursor: default;
 }
 .half dl {
   display: grid;
@@ -739,7 +746,6 @@
   min-width: 0;
 }
 .kept {
-  display: block;
   color: var(--muted);
   font-size: 16px;
 }
@@ -1099,6 +1105,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  margin-inline: -8px;
+  padding-inline: 8px;
   border-block-end: 1px solid var(--line);
 }
 .list li.chosen {
@@ -1376,6 +1384,10 @@
 
 /* Tablets: the room takes the whole width, and below it stand the plan and the panel side by side. */
 @media (max-width: 999px) {
+  /* Messages appear above the tabs. */
+  :root:has(.studio) {
+    --k-toast-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
   .studio {
     grid-template:
       "bar bar" auto

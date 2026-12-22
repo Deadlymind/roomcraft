@@ -3,7 +3,6 @@
 import { t } from "@/i18n";
 import { cm, area } from "@/drawing/units";
 import { floors, nameOfColor, walls } from "@/room/colors";
-import { resizeRoom } from "@/room/edit";
 import { limits, type OpeningKind, openingKinds, type Pattern, patterns, type Side } from "@/room/plan";
 import { useLocale } from "@/use-locale";
 import { Colors, Pick, Slider } from "./fields";
@@ -25,7 +24,7 @@ export function RoomPanel({ room, comparing, onCompare, onOpening }: Props) {
   useLocale();
   const { doc, plan, edit } = room;
   const { shell } = doc;
-  const size = (key: "w" | "d" | "h") => (value: number) => edit((from) => resizeRoom(from, { [key]: value }), `room ${key}`);
+  const size = (key: "w" | "d" | "h") => (value: number) => room.resize({ [key]: value });
   const paint = (change: Partial<typeof shell>, label?: string) => edit((from) => ({ ...from, shell: { ...from.shell, ...change } }), label);
   return (
     <>

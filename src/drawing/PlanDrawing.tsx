@@ -16,6 +16,7 @@ import type { Choice, Grip, Hold, Tape } from "./hold";
 import { labelOf } from "./labels";
 import { nameOf, stacked } from "./names";
 import { Drawing } from "./pieces";
+import { tapeButton } from "./tape";
 import { cm, whole } from "./units";
 import { openingPaths, outline as path, wallPath } from "./walls";
 import "./plan.css";
@@ -179,7 +180,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
       {pile.map((item, index) => {
         const f = footprint(item);
         const name = nameOf(item);
-        const label = labels && isNamed(item) ? labelOf(name, item, pile.slice(index + 1), 15 * unit, 8.5 * unit) : null;
+        const label = labels && isNamed(item) ? labelOf(name, item, pile.slice(index + 1), 15 * unit, 10 * unit) : null;
         const picked = chosen?.id === item.id;
         return (
           <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
@@ -255,21 +256,12 @@ function Chain({ plan, item, x, y, unit }: Lines & { item: Item }) {
 
 function TapeLine({ tape, unit, hold }: { tape: Tape; unit: number; hold: Props["hold"] }) {
   const long = Math.hypot(tape.b[0] - tape.a[0], tape.b[1] - tape.a[1]);
-  const nudge = (end: "a" | "b") => (event: React.KeyboardEvent) => {
-    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (!way || !hold) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const step = event.shiftKey ? 10 : 1;
-    hold.drag({ type: "tape", end }, tape[end][0] + way[0] * step, tape[end][1] + way[1] * step, [0, 0]);
-    hold.drop();
-  };
   return (
     <g className="tape">
       <path d={`M${tape.a[0]} ${tape.a[1]}L${tape.b[0]} ${tape.b[1]}`} />
       <Dimension from={tape.a} to={tape.b} text={cm(Math.round(long))} unit={unit} />
       {(["a", "b"] as const).map((end) => (
-        <g key={end} data-grip={`tape ${end}`} {...(hold?.key ? { role: "button", tabIndex: 0, "aria-label": end === "a" ? t("Start of the measuring tape") : t("End of the measuring tape"), onKeyDown: nudge(end) } : {})}>
+        <g key={end} data-grip={`tape ${end}`} {...tapeButton(tape, end, hold)}>
           <circle className="plan-hit" cx={tape[end][0]} cy={tape[end][1]} r={22 * unit} />
           <circle className="tape-end" cx={tape[end][0]} cy={tape[end][1]} r={7 * unit} />
         </g>
