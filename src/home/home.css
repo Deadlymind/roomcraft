@@ -1,0 +1,489 @@
+/* First screen: the page is the wall of the room */
+.hero {
+  position: relative;
+}
+.hero-stage {
+  position: relative;
+  height: clamp(460px, calc(100svh - var(--head) - 60px), 62vw);
+  overflow: hidden;
+}
+.hero-words {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 24px;
+  left: 8%;
+  width: 32%;
+  pointer-events: none;
+  transition: color 0.3s;
+}
+.hero-words h1 {
+  font-size: calc(clamp(34px, 4.15vw, 84px) * var(--fit, 1));
+}
+.hero-words p {
+  max-width: 24em;
+  margin-block: calc(18px * var(--fit, 1)) calc(20px * var(--fit, 1));
+  font-size: calc(clamp(17px, 1.4vw, 24px) * var(--fit, 1));
+  line-height: 1.36;
+}
+.hero-words .btn {
+  pointer-events: auto;
+}
+.bright .hero-words {
+  color: #14392f;
+}
+.bright .hero-words .btn {
+  border-color: #14392f;
+  background: #14392f;
+  color: #eed2c7;
+}
+.evening .hero-words {
+  color: #fff3d6;
+}
+.evening .hero-words .btn {
+  border-color: #fff3d6;
+  background: #fff3d6;
+  color: #14392f;
+}
+.evening .hero-words :focus-visible {
+  outline-color: #fff3d6;
+}
+.sketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sketch.tall {
+  display: none;
+}
+.hero-stage .room-picture {
+  position: relative;
+}
+.sketch-wall {
+  fill: #e6c9bd;
+}
+.sketch-side {
+  fill: #dabbae;
+}
+.sketch-floor {
+  fill: #d9a878;
+}
+.sketch-glass {
+  fill: #dfeeea;
+  stroke: #1f5b49;
+  stroke-width: 5;
+}
+.dark .sketch-wall {
+  fill: #4a4438;
+}
+.dark .sketch-side {
+  fill: #3b382e;
+}
+.dark .sketch-floor {
+  fill: #453d2b;
+}
+.dark .sketch-glass {
+  fill: #1f3d3f;
+  stroke: #12352b;
+}
+.hero-foot {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 10px var(--pad);
+}
+
+/* The sun on the sill */
+.sun-rail {
+  position: absolute;
+  color: #14392f;
+}
+.sun-rail.dark-behind {
+  color: #fff3d6;
+}
+.sun-rail svg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sun-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 7;
+}
+.sun-thread {
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.sun-disc {
+  fill: #e3a21b;
+  stroke: #14392f;
+  stroke-width: 1.5;
+}
+.sun-rail input {
+  position: absolute;
+  inset: auto 0 -22px;
+  width: 100%;
+  background: none;
+}
+.sun-rail input::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  background: #e3a21b;
+  border-color: #14392f;
+}
+.sun-rail input::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  background: #e3a21b;
+  border-color: #14392f;
+}
+.sun-rail input:focus-visible::-webkit-slider-thumb {
+  outline-color: currentColor;
+}
+.sun-rail input:focus-visible::-moz-range-thumb {
+  outline-color: currentColor;
+}
+.sun-rail output {
+  position: absolute;
+  inset-block-start: calc(100% + 17px);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.sun-tick {
+  position: absolute;
+  inset-block-end: -7px;
+  width: 1.5px;
+  height: 14px;
+  background: currentColor;
+  pointer-events: none;
+}
+
+/* The drawing */
+.measured {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 8fr);
+  gap: 32px clamp(28px, 5vw, 80px);
+  align-items: end;
+  padding: clamp(56px, 8vw, 120px) var(--pad);
+}
+.measured-words > p {
+  max-width: 28em;
+  margin-block: 18px 30px;
+}
+.title-block {
+  border: 1.5px solid var(--ink);
+  max-width: 460px;
+}
+.title-block > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 14px;
+}
+.title-block > div + div {
+  border-block-start: 1px solid var(--line);
+}
+.title-block dt {
+  color: var(--muted);
+}
+.title-block dd {
+  font-weight: 500;
+  text-align: end;
+}
+.plan-note {
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: 16px;
+  text-align: center;
+}
+
+/* The year */
+.year {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(260px, 4fr);
+  gap: 28px clamp(28px, 5vw, 80px);
+  padding: clamp(56px, 8vw, 112px) var(--pad);
+  background: var(--sheet);
+}
+.year-words {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  gap: inherit;
+  align-items: end;
+}
+.year-words h2 {
+  max-width: 14em;
+}
+.year-words p {
+  grid-row: 2;
+  max-width: 34em;
+}
+.year-words .field {
+  grid-row: 2;
+}
+.year-chart {
+  position: relative;
+  padding-inline-start: 58px;
+}
+.year-chart svg {
+  width: 100%;
+  height: clamp(260px, 30vw, 440px);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.year-night {
+  fill: #14392f;
+}
+.dark .year-night {
+  fill: #0f1b18;
+}
+.year-day {
+  fill: #fff3d6;
+}
+.dark .year-day {
+  fill: #6f8a7c;
+}
+.year-sun rect {
+  fill: #c98b12;
+}
+.dark .year-sun rect {
+  fill: #ffd27a;
+}
+.year-grid {
+  stroke: rgb(20 57 47 / 0.16);
+  vector-effect: non-scaling-stroke;
+}
+.year-mark {
+  stroke: #a8231a;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.dark .year-mark {
+  stroke: #fff;
+}
+.year-dot {
+  fill: #a8231a;
+}
+.dark .year-dot {
+  fill: #fff;
+}
+.year-hours {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 50px;
+  height: clamp(260px, 30vw, 440px);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.year-hours span {
+  position: absolute;
+  inset-inline-end: 0;
+  transform: translateY(-50%);
+}
+.year-chart input {
+  display: block;
+  width: calc(100% + 26px);
+  margin-inline: -13px;
+}
+.year-months {
+  position: relative;
+  height: 24px;
+  font-size: 16px;
+}
+.year-months span {
+  position: absolute;
+}
+.year-view > div {
+  position: relative;
+  aspect-ratio: 1.12;
+}
+.year-view figcaption {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 14px;
+}
+.year-view strong {
+  font-size: 22px;
+}
+.year-view span:last-child {
+  color: var(--muted);
+}
+
+/* The house stands on the footer, which is the ground */
+.house {
+  padding: clamp(56px, 8vw, 120px) var(--pad) 0;
+}
+.house-words {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(260px, 5fr);
+  gap: 16px clamp(28px, 5vw, 80px);
+  align-items: end;
+  max-width: 1240px;
+  margin: 0 auto clamp(20px, 3vw, 40px);
+}
+.house-words p {
+  max-width: 34em;
+}
+.house-time {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 16px;
+}
+.house-time > span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 16px;
+}
+.house-time output {
+  min-width: 3.2em;
+  font-size: 20px;
+  font-weight: 500;
+  text-align: end;
+}
+.house-front {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.house-roof {
+  width: calc(100% + 28px);
+  height: clamp(56px, 9vw, 130px);
+  margin-inline: -14px;
+}
+.house-roof path {
+  fill: var(--cut);
+}
+.house-floor {
+  display: flex;
+  gap: 12px;
+  padding: 12px 12px 0;
+  background: var(--cut);
+}
+.house-room {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--on-cut);
+  text-decoration: none;
+}
+.house-room > div {
+  position: relative;
+  overflow: hidden;
+  background: #e8cfc4;
+}
+.dark .house-room > div {
+  background: #1a2d27;
+}
+.house-room .room-picture {
+  transition: transform 0.24s ease-out;
+}
+.house-room:hover .room-picture {
+  transform: scale(1.035);
+}
+.house-room:focus-visible {
+  outline-color: var(--sun);
+  outline-offset: -4px;
+}
+.house-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 10px 4px 6px;
+}
+.house-label strong {
+  font-size: 22px;
+}
+.house-label span {
+  color: var(--on-cut-muted);
+  font-size: 17px;
+}
+.house-more {
+  margin-inline: calc(-1 * var(--pad));
+  padding: 26px var(--pad) 10px;
+  background: var(--cut);
+  color: var(--on-cut);
+  text-align: center;
+}
+.house-more a {
+  display: inline-block;
+  padding-block: 10px;
+}
+
+@media (max-width: 859px) {
+  .sketch {
+    display: none;
+  }
+  .sketch.tall {
+    display: block;
+  }
+  .hero-words,
+  .bright .hero-words,
+  .evening .hero-words {
+    position: static;
+    width: auto;
+    padding: 26px var(--pad) 0;
+    color: inherit;
+  }
+  .hero-words h1 {
+    font-size: clamp(36px, 10.4vw, 72px);
+  }
+  .hero-words p {
+    margin-block: 12px 18px;
+    font-size: 18px;
+  }
+  .hero-words .btn,
+  .bright .hero-words .btn,
+  .evening .hero-words .btn {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .hero-stage {
+    height: clamp(400px, 112vw, 820px);
+    margin-block-start: 8px;
+  }
+  .sun-rail,
+  .sun-rail.dark-behind {
+    color: var(--ink);
+  }
+  .sun-rail output {
+    color: #14392f;
+  }
+  .evening .sun-rail output {
+    color: #fff3d6;
+  }
+  .measured,
+  .year,
+  .year-words,
+  .house-words {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .year-words p,
+  .year-words .field {
+    grid-row: auto;
+  }
+  .measured {
+    align-items: start;
+  }
+  .measured-plan {
+    margin-inline: calc(8px - var(--pad));
+  }
+}
+@media (max-width: 620px) {
+  .house-floor {
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 8px 0;
+  }
+  .year-months span:nth-child(even) {
+    display: none;
+  }
+}

@@ -1,0 +1,146 @@
+/* The room from above, as a drawing on paper */
+.plan {
+  max-width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.plan.live {
+  touch-action: pan-y;
+}
+.plan path,
+.plan rect,
+.plan circle {
+  vector-effect: non-scaling-stroke;
+}
+.plan-floor {
+  fill: var(--sheet);
+}
+.plan-light {
+  fill: var(--light);
+}
+.dark .plan-light {
+  fill: rgb(255 210 122 / 0.34);
+}
+.plan-walls {
+  fill: var(--cut);
+}
+.plan-gap {
+  fill: var(--ground);
+}
+.plan-glass {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.25;
+}
+.plan-leaf path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.plan-leaf .leaf {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.plan-leaf.window path {
+  stroke-dasharray: 3 3;
+}
+.plan-leaf.window .leaf {
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}
+.plan-item path {
+  stroke: var(--ink);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+.plan-item.flat path {
+  stroke: var(--line);
+}
+.plan text {
+  fill: var(--ink);
+  font-family: var(--font);
+  pointer-events: none;
+}
+.plan-item text {
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--sheet) 70%, transparent);
+  stroke-width: 0.18em;
+  stroke-linejoin: round;
+}
+.plan-hit {
+  fill: transparent;
+  stroke: none;
+}
+.plan.live :is(.plan-item, .plan-opening, [data-grip]) {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.plan.live.dragging * {
+  cursor: grabbing;
+}
+.plan.live .plan-item:hover > .plan-hit {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.plan .plan-item.chosen > .plan-hit,
+.plan .plan-opening.chosen > .plan-hit {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.plan.live :focus-visible > .plan-hit {
+  stroke: var(--sun);
+  stroke-width: 4;
+}
+.hatch-ground {
+  fill: color-mix(in srgb, var(--red) 22%, var(--sheet));
+}
+.hatch-line {
+  fill: var(--red);
+}
+.plan .dimension {
+  pointer-events: none;
+}
+.plan .dimension path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.plan .dimension text {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.plan :is(.narrow, .wide) text {
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+.plan .narrow path {
+  stroke: var(--red);
+  stroke-width: 1.5;
+}
+.plan .narrow text {
+  fill: var(--red);
+}
+.plan .wide path {
+  stroke: var(--good);
+}
+.plan .wide text {
+  fill: var(--good);
+}
+.plan .chain .extend {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.plan .tape path {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.plan .tape-end {
+  fill: var(--sun);
+  stroke: var(--sun-edge);
+  stroke-width: 2;
+}

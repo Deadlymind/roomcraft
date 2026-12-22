@@ -1,0 +1,184 @@
+// The room itself as triangles: floor, walls with their openings, frames, sills and doors.
+import { leavesOf, lengthOf, wallLine } from "@/room/openings";
+import { type Opening, type Shell, type Side, sides, wallDepth } from "@/room/plan";
+import type { Vec } from "./mat";
+import { Builder, type Mesh, mix, type Paint, type Rgb, rgb, surface } from "./shapes";
+
+/** The number under which a wall sinks when one looks over it. */
+export const wallNumber = (side: Side): number => sides.indexOf(side) + 1;
+const slab = 18;
+export const frameWidth = 5;
+
+type Frame = {
+  /** A point `far` along the wall, `out` from its inner face to the outside, `z` above the floor. */
+  at: (far: number, out: number, z: number) => Vec;
+  along: Vec;
+  outward: Vec;
+  wall: number;
+};
+
+function frameOf(room: Shell, side: Side): Frame {
+  const { start, along, inward } = wallLine(room, side);
+  return {
+    at: (far, out, z) => [start[0] + along[0] * far - inward[0] * out, start[1] + along[1] * far - inward[1] * out, z],
+    along: [along[0], along[1], 0],
+    outward: [-inward[0], -inward[1], 0],
+    wall: wallNumber(side),
+  };
+}
+
+const flip = (v: Vec): Vec => [-v[0], -v[1], -v[2]];
+
+/** A block in the coordinates of a wall. */
+function wallBlock(builder: Builder, frame: Frame, far: [number, number], out: [number, number], z: [number, number], color: Rgb, wall = frame.wall): void {
+  const paint: Paint = { color, kind: surface.plain, wall, base: z[0] };
+  const p = (i: 0 | 1, j: 0 | 1, k: 0 | 1) => frame.at(far[i], out[j], z[k]);
+  builder.quad(p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1), flip(frame.outward), paint);
+  builder.quad(p(0, 1, 0), p(1, 1, 0), p(1, 1, 1), p(0, 1, 1), frame.outward, paint);
+  builder.quad(p(0, 0, 0), p(0, 1, 0), p(0, 1, 1), p(0, 0, 1), flip(frame.along), paint);
+  builder.quad(p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1), frame.along, paint);
+  builder.quad(p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1), [0, 0, 1], paint);
+  builder.quad(p(0, 0, 0), p(1, 0, 0), p(1, 1, 0), p(0, 1, 0), [0, 0, -1], paint);
+}
+
+export type ShellColors = { cut: Rgb; frame: Rgb; trim: Rgb };
+
+function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): void {
+  const frame = frameOf(room, side);
+  const long = lengthOf(room, side);
+  const own = rgb(room.wall);
+  // The upper and the lower wall own the corners.
+  const past = side === "top" || side === "bottom" ? wallDepth : 0;
+  const openings = room.openings.filter((one) => one.side === side).sort((a, b) => a.at - b.at);
+
+  /** One stretch of wall between two heights, with the faces that can be seen. */
+  const stretch = (from: number, to: number, low: number, high: number, ends: [boolean, boolean]) => {
+    if (to - from < 0.01 || high - low < 0.01) return;
+    const inner: Paint = { color: own, kind: surface.wall, wall: frame.wall, base: low };
+    const cut: Paint = { color: colors.cut, kind: surface.cut, wall: frame.wall, base: low };
+    const p = frame.at;
+    const [a, b] = [Math.max(0, from), Math.min(long, to)];
+    builder.quad(p(a, 0, low), p(b, 0, low), p(b, 0, high), p(a, 0, high), flip(frame.outward), inner);
+    builder.quad(p(from, wallDepth, low), p(to, wallDepth, low), p(to, wallDepth, high), p(from, wallDepth, high), frame.outward, cut);
+    builder.quad(p(from, 0, high), p(to, 0, high), p(to, wallDepth, high), p(from, wallDepth, high), [0, 0, 1], high === room.h ? cut : inner);
+    if (low > 0) builder.quad(p(from, 0, low), p(to, 0, low), p(to, wallDepth, low), p(from, wallDepth, low), [0, 0, -1], inner);
+    // Ends at an opening are its reveal, ends of the wall are cut.
+    builder.quad(p(from, 0, low), p(from, wallDepth, low), p(from, wallDepth, high), p(from, 0, high), flip(frame.along), ends[0] ? cut : inner);
+    builder.quad(p(to, 0, low), p(to, wallDepth, low), p(to, wallDepth, high), p(to, 0, high), frame.along, ends[1] ? cut : inner);
+  };
+
+  let at = -past;
+  for (const one of openings) {
+    stretch(at, one.at, 0, room.h, [at === -past, false]);
+    stretch(one.at, one.at + one.w, 0, one.sill, [false, false]);
+    stretch(one.at, one.at + one.w, one.sill + one.h, room.h, [false, false]);
+    at = one.at + one.w;
+    opening(builder, frame, one, room, colors);
+  }
+  stretch(at, long + past, 0, room.h, [at === -past, true]);
+
+  // Skirting boards stop at doors.
+  let from = 0;
+  for (const one of [...openings.filter((opening) => opening.sill < 8), null]) {
+    const to = one ? one.at : long;
+    if (to - from > 1) wallBlock(builder, frame, [from, to], [-1.3, 0], [0, 7], mix(own, colors.trim, 0.55));
+    if (one) from = one.at + one.w;
+  }
+}
+
+function opening(builder: Builder, frame: Frame, one: Opening, room: Shell, colors: ShellColors): void {
+  const { at, w, h, sill, kind } = one;
+  const p = frame.at;
+  const top = sill + h;
+  const own = rgb(room.wall);
+  const bar = (far: [number, number], z: [number, number], out: [number, number] = [5, 10]) => wallBlock(builder, frame, far, out, z, colors.frame);
+
+  if (sill < 1) builder.quad(p(at, 0, 0.05), p(at + w, 0, 0.05), p(at + w, wallDepth, 0.05), p(at, wallDepth, 0.05), [0, 0, 1], { color: rgb(room.floor), kind: surface.plain, wall: 0 });
+
+  if (kind === "Window" || kind === "Glass door") {
+    const pane: Paint = { color: [255, 255, 255], kind: surface.sky, wall: frame.wall, base: sill };
+    builder.quad(p(at, 9, sill), p(at + w, 9, sill), p(at + w, 9, top), p(at, 9, top), flip(frame.outward), pane);
+    bar([at, at + frameWidth], [sill, top]);
+    bar([at + w - frameWidth, at + w], [sill, top]);
+    bar([at, at + w], [top - frameWidth, top]);
+    bar([at, at + w], [sill, sill + (kind === "Window" ? frameWidth : 9)]);
+    const panes = leavesOf(one);
+    for (let i = 1; i < panes; i += 1) bar([at + (i * w) / panes - frameWidth / 2, at + (i * w) / panes + frameWidth / 2], [sill, top]);
+    if (sill > 12) wallBlock(builder, frame, [at - 5, at + w + 5], [-5, 5], [sill - 3, sill], colors.trim);
+    return;
+  }
+  // What one sees through a doorway: the next room, in the shade.
+  builder.quad(p(at, wallDepth, 0), p(at + w, wallDepth, 0), p(at + w, wallDepth, top), p(at, wallDepth, top), flip(frame.outward), { color: mix(own, colors.cut, 0.42), kind: surface.plain, wall: frame.wall });
+  const trim = 6;
+  for (const far of [
+    [at - trim, at],
+    [at + w, at + w + trim],
+  ] as [number, number][])
+    wallBlock(builder, frame, far, [-1.6, 0], [0, top + trim], colors.trim);
+  wallBlock(builder, frame, [at, at + w], [-1.6, 0], [top, top + trim], colors.trim);
+  if (kind === "Doorway" || one.swing !== "in") {
+    if (kind === "Door") wallBlock(builder, frame, [at, at + w], [6, 10], [0.5, top], colors.frame);
+    return;
+  }
+  // The leaf stands open, which shows the room it takes.
+  const count = leavesOf(one);
+  const wide = w / count;
+  for (let i = 0; i < count; i += 1) {
+    const start = count === 1 ? one.hinge === "start" : i < count / 2;
+    const hinge = start ? at + i * wide : at + (i + 1) * wide;
+    const angle = (74 * Math.PI) / 180;
+    const way = start ? 1 : -1;
+    const spot = (far: number, thick: number, z: number): Vec => p(hinge + way * (Math.cos(angle) * far + Math.sin(angle) * thick), -(Math.sin(angle) * far - Math.cos(angle) * thick), z);
+    const turn = (alongLeaf: number, across: number): Vec => {
+      const [a, b] = [way * (Math.cos(angle) * alongLeaf + Math.sin(angle) * across), -(Math.sin(angle) * alongLeaf - Math.cos(angle) * across)];
+      return [frame.along[0] * a + frame.outward[0] * b, frame.along[1] * a + frame.outward[1] * b, 0];
+    };
+    const paint = { color: colors.frame, kind: surface.plain, wall: frame.wall };
+    const [low, high] = [0.6, top - 0.5];
+    builder.quad(spot(0, 0, low), spot(wide, 0, low), spot(wide, 0, high), spot(0, 0, high), turn(0, -1), paint);
+    builder.quad(spot(0, 4, low), spot(wide, 4, low), spot(wide, 4, high), spot(0, 4, high), turn(0, 1), paint);
+    builder.quad(spot(wide, 0, low), spot(wide, 4, low), spot(wide, 4, high), spot(wide, 0, high), turn(1, 0), paint);
+    builder.quad(spot(0, 0, high), spot(wide, 0, high), spot(wide, 4, high), spot(0, 4, high), [0, 0, 1], paint);
+    for (const [thick, out] of [
+      [-3.4, -1],
+      [4, 1],
+    ]) {
+      const knob: Paint = { color: colors.trim, kind: surface.plain, wall: frame.wall, base: 101 };
+      builder.quad(spot(wide - 14, thick, 101), spot(wide - 5, thick, 101), spot(wide - 5, thick, 103.4), spot(wide - 14, thick, 103.4), turn(0, out), knob);
+      builder.quad(spot(wide - 14, thick, 103.4), spot(wide - 5, thick, 103.4), spot(wide - 5, thick + 3.4, 103.4), spot(wide - 14, thick + 3.4, 103.4), [0, 0, 1], knob);
+    }
+  }
+}
+
+export function buildShell(room: Shell, colors: ShellColors): Mesh {
+  const builder = new Builder();
+  const { w, d } = room;
+  builder.quad([0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0], [0, 0, 1], { color: rgb(room.floor), kind: surface.floor });
+  // The floor is a slab, so the room stands on something.
+  const paint = { color: colors.cut, kind: surface.cut };
+  const [a, b, c, e] = [-wallDepth, -wallDepth, w + wallDepth, d + wallDepth];
+  builder.quad([a, e, -slab], [c, e, -slab], [c, e, 0], [a, e, 0], [0, 1, 0], paint);
+  builder.quad([a, b, -slab], [c, b, -slab], [c, b, 0], [a, b, 0], [0, -1, 0], paint);
+  builder.quad([a, b, -slab], [a, e, -slab], [a, e, 0], [a, b, 0], [-1, 0, 0], paint);
+  builder.quad([c, b, -slab], [c, e, -slab], [c, e, 0], [c, b, 0], [1, 0, 0], paint);
+  for (const side of sides) wall(builder, room, side, colors);
+  return builder.done();
+}
+
+export function buildCeiling(room: Shell): Mesh {
+  const builder = new Builder();
+  const { w, d, h } = room;
+  builder.quad([0, 0, h], [w, 0, h], [w, d, h], [0, d, h], [0, 0, -1], { color: mix(rgb(room.wall), [255, 255, 255], 0.35), kind: surface.wall });
+  return builder.done();
+}
+
+/** Marks lying on the floor, such as a way that is too narrow. */
+export function buildMarks(areas: readonly (readonly (readonly [number, number])[])[], color: Rgb): Mesh {
+  const builder = new Builder();
+  const z = 2.6;
+  for (const area of areas) {
+    const ids = area.map(([x, y]) => builder.corner([x, y, z], [0, 0, 1], { color, kind: surface.mark }));
+    for (let i = 1; i + 1 < ids.length; i += 1) builder.triangle(ids[0], ids[i], ids[i + 1]);
+  }
+  return builder.done();
+}

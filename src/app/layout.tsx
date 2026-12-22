@@ -1,27 +1,32 @@
+import type { Metadata, Viewport } from "next";
+import { Jost } from "next/font/google";
+import { Arrive } from "@/kit/Arrive";
 import { LanguageRuntime } from "./language";
-import type { Metadata } from "next";
-import "@fontsource-variable/dm-sans/index.css";
-import "@fontsource-variable/space-grotesk/index.css";
+import { metaOf, site } from "./meta";
+import { Shell } from "./shell";
 import "./globals.css";
-import { product as p } from "./product";
-import { Shell } from "./chrome";
+
+const jost = Jost({ subsets: ["latin", "latin-ext", "cyrillic"], display: "swap", variable: "--jost" });
+
 export const metadata: Metadata = {
-  metadataBase: new URL(p.url),
-  title: p.name + " — " + p.headline.replace(/\.$/, ""),
-  description: p.guide,
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: p.name,
-    description: p.headline,
-    url: p.url,
-    type: "website",
-  },
-  twitter: { card: "summary_large_image" },
+  metadataBase: new URL(site.url),
+  ...metaOf("/"),
+  applicationName: site.name,
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
 };
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eed2c7" },
+    { media: "(prefers-color-scheme: dark)", color: "#14231f" },
+  ],
+};
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={jost.variable} suppressHydrationWarning>
       <body>
+        <Arrive />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

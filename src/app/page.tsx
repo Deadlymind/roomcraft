@@ -1,20 +1,21 @@
-import { Home } from "./pages";
-import { product as p } from "./product";
+import { Home } from "@/home/Home";
+import { site } from "./meta";
+
+const about = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: site.name,
+  url: site.url,
+  description: site.about,
+  applicationCategory: "DesignApplication",
+  operatingSystem: "Any",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
 export default function Page() {
   return (
     <>
-      <script type="application/ld+json">
-        {JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "WebApplication",
-          name: p.name,
-          url: p.url,
-          description: p.headline,
-          applicationCategory: "UtilitiesApplication",
-          operatingSystem: "Any",
-          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        })}
-      </script>
+      <script type="application/ld+json">{JSON.stringify(about)}</script>
       <Home />
     </>
   );

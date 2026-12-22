@@ -1,6 +1,12 @@
-import { pageMetadata, Privacy } from "../pages";
+import { metaOf } from "../meta";
 
-export const metadata = pageMetadata("/privacy/", "Privacy");
+export const metadata = metaOf("/privacy/", "Privacy");
+
 export default function Page() {
-  return <Privacy />;
+  return (
+    <article className="page">
+      <h1>Privacy</h1>
+      <p>Your rooms are drawn on your own device. There is no account and no server that could keep them.</p>
+    </article>
+  );
 }
