@@ -66,7 +66,7 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
 
   // The words stand on the wall. They start where it starts, and above the lamp they may go on until the window.
   const place = useMemo<Place | null>(() => {
-    const lamp = homeRoom().items.find((one) => one.kind === "Floor lamp");
+    const lamp = planOf(homeRoom()).items.find((one) => one.kind === "Floor lamp");
     if (!camera || tall || !lamp) return null;
     const left = Math.max(24, project(camera, [0, 0, 0])[0] + 24);
     const [window] = project(camera, [glass.at, 0, 0]);
