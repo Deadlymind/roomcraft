@@ -316,6 +316,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   align-items: center;
   min-height: 44px;
   padding-inline: 12px;
+  font-size: 18px;
   text-decoration: none;
 }
 .head > nav:not([popover]) :is(a:hover, a[aria-current]) {

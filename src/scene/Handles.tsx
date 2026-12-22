@@ -48,7 +48,7 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
 
   /** What lies under a point: the nearest piece, door or window. What lies on the floor comes last. */
   const under = ([x, y]: Point): Hit | null => {
-    const piece = pick(plan, camera, x, y);
+    const piece = pick(plan, camera, x, y, chosen?.type === "item" ? chosen.id : undefined);
     const hole = openings ? pickOpening(plan, camera, x, y) : null;
     if (hole && (!piece || hole.far < piece.far)) {
       const { opening, along } = hole;

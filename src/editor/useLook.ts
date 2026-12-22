@@ -20,8 +20,10 @@ export function useLook(plan: Plan) {
   const [view, setView] = useState<View>("room");
   /** The 3D view that comes back when one leaves the plan. */
   const [solid, setSolid] = useState<"room" | "inside">("room");
-  const [orbit, setOrbit] = useState<Orbit>(startOrbit);
+  const [orbit, setOrbit] = useState<Orbit>(() => startOrbit(plan));
   const [stand, setStand] = useState<Stand | null>(null);
+  /** Whether somebody who came in has looked round yet. */
+  const [moved, setMoved] = useState(false);
   // Walking goes on between two renders, so it reads the newest place and room from here.
   const here = useRef<Stand | null>(null);
   const plans = useRef(plan);
@@ -41,6 +43,7 @@ export function useLook(plan: Plan) {
   const goTo = useCallback(
     (spot: Point) => {
       stop();
+      setMoved(true);
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let last = performance.now();
       const pass = (now: number) => {
@@ -64,6 +67,7 @@ export function useLook(plan: Plan) {
 
   const enterRoom = useCallback(() => {
     stop();
+    setMoved(false);
     put(enter(plans.current));
   }, [put, stop]);
   const show = useCallback(
@@ -77,6 +81,7 @@ export function useLook(plan: Plan) {
   const swap = useCallback(() => show(view === "plan" ? solid : "plan"), [show, view, solid]);
   const turnHead = useCallback(
     (turn: number, tilt: number) => {
+      setMoved(true);
       if (here.current) put(look(here.current, turn, tilt));
     },
     [put],
@@ -84,14 +89,16 @@ export function useLook(plan: Plan) {
   const stride = useCallback(
     (far: number) => {
       stop();
+      setMoved(true);
       if (here.current) put(ahead(plans.current, here.current, far));
     },
     [put, stop],
   );
+  /** Back to the view that greets one, and to the door for whoever stands in the room. */
   const reset = useCallback(() => {
-    setOrbit(startOrbit);
+    setOrbit(startOrbit(plans.current));
     if (here.current) enterRoom();
   }, [enterRoom]);
 
-  return { view, solid, show, swap, orbit, setOrbit, stand, put, goTo, enterRoom, turnHead, stride, reset };
+  return { view, solid, show, swap, orbit, setOrbit, stand, moved, put, goTo, turnHead, stride, reset };
 }

@@ -40,6 +40,18 @@ describe("the drawing on paper", () => {
       }
   });
 
+  it("keeps measures clear of doors that open outwards", () => {
+    const wide = planOf(sample("Lounge"));
+    const [, glass] = wide.openings;
+    expect(glass).toMatchObject({ side: "right", swing: "out" });
+    const { box: frame, marks: all } = planSheet(wide, { unit: 1.76 });
+    const leaf = wide.w + glass.w / 2;
+    expect(frame.x + frame.w).toBeGreaterThan(leaf);
+    const beside = all.filter((one) => one.type === "text" && one.x > wide.w + 14);
+    expect(beside).toHaveLength(3);
+    for (const one of beside) if (one.type === "text") expect(one.x).toBeGreaterThan(leaf);
+  });
+
   it("has no broken path in it", () => {
     for (const mark of marks) if (mark.type === "path") expect(mark.d, mark.d).toMatch(/^M[-\d.\sA-Za-z,]+$/);
     expect(marks.some((one) => one.type === "path" && /NaN|undefined|Infinity/.test(one.d))).toBe(false);

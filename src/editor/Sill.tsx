@@ -7,10 +7,10 @@ import { t } from "@/i18n";
 import type { Sky } from "@/room/plan";
 import { daylight, type Span, sunAt } from "@/room/sun";
 import { useLocale } from "@/use-locale";
+import { TimeField } from "./fields";
 
 const day = 1440;
 const part = (minutes: number): string => `${((minutes / day) * 100).toFixed(2)}%`;
-const twoDigits = (value: number): string => String(value).padStart(2, "0");
 
 type Props = { sky: Sky; time: number; onTime: (time: number) => void; /** When the selected piece is in the sun. */ sunny: readonly Span[]; onDay: () => void; playing: boolean; onPlay: (playing: boolean) => void };
 
@@ -51,16 +51,7 @@ export function Sill({ sky, time, onTime, sunny, onDay, playing, onPlay }: Props
       <button type="button" className="icon-button" aria-label={playing ? t("Stop the day") : t("Play the day")} title={playing ? t("Stop the day") : t("Play the day")} onClick={() => onPlay(!playing)}>
         {playing ? <Pause size={20} strokeWidth={1.75} aria-hidden="true" /> : <Play size={20} strokeWidth={1.75} aria-hidden="true" />}
       </button>
-      <input
-        type="time"
-        className="sill-time"
-        value={`${twoDigits(Math.floor(time / 60))}:${twoDigits(time % 60)}`}
-        onChange={(event) => {
-          const [hours, minutes] = event.currentTarget.value.split(":").map(Number);
-          if (Number.isFinite(hours) && Number.isFinite(minutes)) onTime(hours * 60 + minutes);
-        }}
-        aria-label="Time of day"
-      />
+      <TimeField className="sill-time" label="Time of day" value={time} onChange={onTime} />
       <div className="sill-day" dir="ltr">
         <i className="sill-light" style={{ left: part(rise), width: part(Math.max(0, down - rise)) }} />
         {sunny.map(([from, until]) => (

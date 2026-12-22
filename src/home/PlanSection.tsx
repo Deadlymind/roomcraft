@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { Choice, Hold } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
+import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
 import { area, cm, sizes } from "@/drawing/units";
 import { t } from "@/i18n";
@@ -18,8 +19,9 @@ export function PlanSection({ doc, time, chosen, hold }: { doc: Doc; time: numbe
   const plan = useMemo(() => planOf(doc), [doc]);
   const found = useMemo(() => inspect(plan), [plan]);
   const patches = useMemo(() => patchesOf(plan, sunAt(doc.sky, time).toward), [plan, doc.sky, time]);
-  const margin = size && size.width < 560 ? 52 : 58;
-  const scale = size ? (size.width - margin * 2) / (plan.w + 28) : 0;
+  // On a phone lines on two sides have to do, so that the plan itself stays large.
+  const measures = size && size.width < 560 ? "some" : "all";
+  const scale = size ? scaleFor(plan, size.width, Number.POSITIVE_INFINITY, measures) : 0;
   const piece = plan.items.find((one) => chosen?.type === "item" && one.id === chosen.id) ?? plan.items.find((one) => one.kind === "Armchair");
   const [narrowest] = found.passages;
 
@@ -49,11 +51,10 @@ export function PlanSection({ doc, time, chosen, hold }: { doc: Doc; time: numbe
           <PlanDrawing
             plan={plan}
             scale={scale}
-            margin={margin}
             patches={patches}
             choice={piece ? { type: "item", id: piece.id } : null}
             ways={found.passages.filter((one) => one.narrow)}
-            measures
+            measures={measures}
             title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })}
             hold={hold}
           />

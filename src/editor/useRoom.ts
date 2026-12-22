@@ -14,11 +14,10 @@ import { guessPlace } from "@/room/places";
 import { type Doc, fit, type Item, limits, type OpeningKind, type Plan, planOf, settle, turn } from "@/room/plan";
 import { sample, type SampleName, sampleNames } from "@/room/samples";
 import { useLocale } from "@/use-locale";
-import { shelve } from "./shelf";
+import { draftKey, oldDraft, shelve } from "./shelf";
 
 const arrows: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const firstTime = 950;
-const oldDraft = "roomcraft.draft.v1";
 
 export type RoomState = ReturnType<typeof useRoom>;
 
@@ -78,7 +77,7 @@ export function useRoom() {
 
   // Work from the last visit, unless the address brings a room along.
   const arriving = useRef(false);
-  const draft = useDraft("room", useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => {
+  const draft = useDraft(draftKey, useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => {
     let saved: Saved;
     try {
       saved = readSaved(value);
@@ -95,6 +94,7 @@ export function useRoom() {
     setTimeNow(saved.time);
     choose(null);
     setWorth(true);
+    setVisit((before) => ({ count: before.count + 1, inside: false }));
   });
 
   const openRef = useRef(open);
@@ -215,7 +215,7 @@ export function useRoom() {
   const carry = useRef<{ base: Doc; id: number } | null>(null);
   const bring = {
     /** Shows the new piece with its middle at a point of the room, or takes it away again. */
-    to: (kind: Kind, spot: readonly [number, number] | null) => {
+    to: (kind: Kind, spot: readonly [number, number] | null, more?: Partial<Item>) => {
       if (!spot) {
         if (carry.current) choose(null);
         carry.current = null;
@@ -224,7 +224,7 @@ export function useRoom() {
         return;
       }
       if (!carry.current) {
-        const made = addItem(now, kind);
+        const made = addItem(now, kind, more);
         if (!made) return;
         carry.current = { base: made.doc, id: made.id };
         choose({ type: "item", id: made.id });

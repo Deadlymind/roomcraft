@@ -26,12 +26,30 @@ import { homeRoom } from "./useSampleRoom";
 
 const dayRange = [360, 1320] as const;
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+/** Pixels between the edge of the picture and the words. */
+const inset = 20;
+
+type Place = { left: number; width: number; height: number; /** The upper left corner of the floor lamp, as seen from the words. */ lamp: { left: number; top: number } };
+
+/** Whether the words stay on the bare wall: above the sofa, before the window, and beside or above the lamp. */
+function fits(block: HTMLElement, { width, height, lamp }: Place): boolean {
+  if (block.scrollHeight > height || block.scrollWidth > width + 1) return false;
+  const { left, top } = block.getBoundingClientRect();
+  return [...block.children].every((child) => {
+    const range = document.createRange();
+    range.selectNodeContents(child);
+    const lines = child instanceof HTMLAnchorElement ? [child.getBoundingClientRect()] : [...range.getClientRects()];
+    return lines.every((line) => line.bottom - top < lamp.top || line.right - left < lamp.left);
+  });
+}
 
 type Props = { doc: Doc; time: number; setTime: (time: number) => void; hold: Hold; chosen: Choice | null; touched: boolean };
 
 export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
   const locale = useLocale();
   const [stage, size] = useSize<HTMLDivElement>();
+  /** The browser can't draw in 3D, so there is nothing here to take hold of. */
+  const [flat, setFlat] = useState(false);
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === "dark";
   const plan = useMemo(() => planOf(doc), [doc]);
@@ -46,26 +64,28 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
   // The sun moves along the sill of the window in the upper wall, or where it was before somebody moved it.
   const glass = useMemo(() => plan.openings.find((one) => one.kind === "Window" && one.side === "top") ?? homeRoom().shell.openings[0], [plan.openings]);
 
-  // The words stand on the wall: they start where it starts and end before the lamp.
-  const place = useMemo(() => {
-    if (!camera || tall) return null;
-    const [left] = project(camera, [0, 0, 0]);
-    const [right] = project(camera, [glass.at, 0, 0]);
-    const lamp = project(camera, [280, 0, 0])[0];
+  // The words stand on the wall. They start where it starts, and above the lamp they may go on until the window.
+  const place = useMemo<Place | null>(() => {
+    const lamp = homeRoom().items.find((one) => one.kind === "Floor lamp");
+    if (!camera || tall || !lamp) return null;
+    const left = Math.max(24, project(camera, [0, 0, 0])[0] + 24);
+    const [window] = project(camera, [glass.at, 0, 0]);
+    const [side, top] = project(camera, [lamp.x, lamp.y, lamp.h]);
     const [, below] = project(camera, [0, 30, 82]);
-    return { left: Math.max(24, left + 24), width: Math.max(lamp - left - 36, Math.min(right - left - 60, 300)), height: below - 46 };
-  }, [camera, tall, glass]);
+    const beside = side - left - 14;
+    // From right to left the lines start at the far end, so there they all keep away from the lamp.
+    const rtl = locale !== "en" && document.documentElement.dir === "rtl";
+    return { left, width: rtl ? beside : Math.max(beside, window - left - 26), height: below - inset - 26, lamp: { left: beside + 1, top: top - inset - 10 } };
+  }, [camera, tall, glass, locale]);
 
   const words = useRef<HTMLDivElement>(null);
   useBrowserLayoutEffect(() => {
     // Some languages need more words than the wall has room for, so the lettering gets smaller.
     const block = words.current;
     if (!block || !place) return;
-    let level = 1;
-    for (let round = 0; round < 12; round += 1) {
-      block.style.setProperty("--fit", String(level));
-      if (block.scrollHeight <= place.height && block.scrollWidth <= place.width + 1) break;
-      level -= 0.045;
+    for (let level = 1; level > 0.47; level -= 0.03) {
+      block.style.setProperty("--fit", level.toFixed(2));
+      if (fits(block, place)) break;
     }
   }, [place, locale]);
 
@@ -114,9 +134,10 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
       <div className="hero-stage" ref={stage}>
         <Sketch room={doc.shell} />
         <Sketch room={doc.shell} tall />
-        <RoomPicture picture={picture} />
-        {camera && <Handles plan={furniture} camera={camera} chosen={chosen} hold={hold} label={t("Room with furniture to move")} describedBy="hero-help" />}
+        <RoomPicture picture={picture} onBroken={() => setFlat(true)} />
+        {camera && !flat && <Handles plan={furniture} camera={camera} chosen={chosen} hold={hold} label={t("Room with furniture to move")} describedBy="hero-help" />}
         {camera &&
+          !flat &&
           narrow.slice(0, 3).map((one) => {
             const [x, y] = project(camera, [(one.from[0] + one.to[0]) / 2, (one.from[1] + one.to[1]) / 2, 4]);
             return (
@@ -125,7 +146,7 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
               </span>
             );
           })}
-        {camera && handle && !touched && (
+        {handle && !flat && !touched && (
           <span className="hero-grip" style={{ left: handle[0], top: handle[1] }} aria-hidden="true">
             <Move size={20} strokeWidth={1.75} />
           </span>
@@ -137,7 +158,9 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
           ? t("Only {width} cm to walk through there. A person needs {clear}.", { width: whole(narrow[0].width), clear: clearWidth })
           : touched && passages.length
             ? t("Every way is wide enough. The narrowest is {width} cm.", { width: whole(passages[0].width) })
-            : t("Drag any piece, or pick one with the Tab key and use the arrows. Then move the sun along the sill.")}
+            : flat
+              ? t("Further down is the plan of this room, where every piece can be dragged.")
+              : t("Drag any piece, or pick one with the Tab key and use the arrows. Then move the sun along the sill.")}
       </p>
     </section>
   );

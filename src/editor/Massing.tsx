@@ -8,11 +8,11 @@ import { orbitCamera, project, startOrbit, stub } from "@/scene/camera";
 import type { Vec } from "@/scene/mat";
 import { outlineOf, outlineOfOpening } from "@/scene/outline";
 
-const size = { width: 1060, height: 560 };
+const size = { width: 1000, height: 480 };
 const shape = (points: readonly Point[]): string => points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
 
 export function Massing({ plan }: { plan: Plan }) {
-  const camera = orbitCamera(plan, startOrbit, size.width, size.height);
+  const camera = orbitCamera(plan, startOrbit(plan), size.width, size.height, 0.01);
   const at = (point: Vec): Point => {
     const [x, y] = project(camera, point);
     return [x, y];

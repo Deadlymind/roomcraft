@@ -1,6 +1,6 @@
 // Where one looks from. Every camera knows how to put a point of the room on the canvas and back.
-import type { Shell } from "@/room/plan";
-import { type Side, sides } from "@/room/plan";
+import { isGlass } from "@/room/openings";
+import { type Plan, rectOf, type Shell, type Side, sides } from "@/room/plan";
 import { add, invert, lookAt, type Mat4, multiply, perspective, transform, unit, type Vec } from "./mat";
 
 export type Camera = {
@@ -41,11 +41,33 @@ const outward: Record<Side, readonly [number, number]> = { top: [0, -1], right: 
 export const stub = 11;
 
 export type Orbit = { /** Degrees that the viewer walked round the room, from its lower wall to the right. */ yaw: number; /** Degrees above the floor. */ pitch: number; zoom: number };
-export const startOrbit: Orbit = { yaw: -32, pitch: 34, zoom: 1 };
+
+/**
+ * The view that greets one: the upper wall behind the room as on the plan, and of the two side walls
+ * the one that has more to show. That is the one with more glass in it and more tall furniture along it.
+ */
+export function startOrbit(plan: Plan): Orbit {
+  const worth = (side: "left" | "right"): number => {
+    const glass = plan.openings.filter((one) => one.side === side && isGlass(one.kind)).reduce((sum, one) => sum + one.w * one.h, 0);
+    const tall = plan.items
+      .filter((one) => one.h >= 125)
+      .map((one) => ({ ...rectOf(one), h: one.h }))
+      .filter((one) => (side === "left" ? one.x : plan.w - one.x - one.w) < 30)
+      .reduce((sum, one) => sum + one.d * one.h, 0);
+    return glass + tall * 0.6;
+  };
+  return { yaw: worth("left") > worth("right") ? 25 : -25, pitch: 30, zoom: 1 };
+}
+
+/** Pixels on each side of a picture that the room leaves free, because something else is there. */
+export type Free = { top: number; right: number; bottom: number; left: number };
+export const nowhere: Free = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** Looks at the whole room from outside. Walls in the way sink into the floor. */
-export function orbitCamera(room: Pick<Shell, "w" | "d" | "h">, { yaw, pitch, zoom }: Orbit, width: number, height: number, space = 0.06): Camera {
+export function orbitCamera(room: Pick<Shell, "w" | "d" | "h">, { yaw, pitch, zoom }: Orbit, width: number, height: number, space = 0.06, free: Free = nowhere): Camera {
   const fov = 0.42;
+  // The part of the picture that the room is to fill
+  const [wide, tall] = [Math.max(40, width - free.left - free.right), Math.max(40, height - free.top - free.bottom)];
   const [ya, pa] = [(yaw * Math.PI) / 180, (pitch * Math.PI) / 180];
   const way: Vec = [Math.sin(ya) * Math.cos(pa), Math.cos(ya) * Math.cos(pa), Math.sin(pa)];
   // Walls behind the furniture stand, walls in front of it sink.
@@ -60,7 +82,7 @@ export function orbitCamera(room: Pick<Shell, "w" | "d" | "h">, { yaw, pitch, zo
     for (const s of [-1, 1]) corners.push([room.w / 2 + ox * (room.w / 2 + 14) + oy * s * (room.w / 2 + 14), room.d / 2 + oy * (room.d / 2 + 14) + ox * s * (room.d / 2 + 14), cuts[i]]);
   });
   const middle: Vec = [room.w / 2, room.d / 2, 0];
-  const aspect = width / Math.max(1, height);
+  const aspect = wide / tall;
   const make = (far: number, target: Vec) => {
     const eye = add(target, way, far);
     return { eye, matrix: multiply(perspective(fov, aspect, far * 0.05, far * 4), lookAt(eye, target, [0, 0, 1])) };
@@ -75,13 +97,18 @@ export function orbitCamera(room: Pick<Shell, "w" | "d" | "h">, { yaw, pitch, zo
     const [low, high] = [Math.min(...seen.map(([, y]) => y)), Math.max(...seen.map(([, y]) => y))];
     const size = Math.max((right - left) / 2, (high - low) / 2) / (1 - space);
     // Shift the target by what the picture is off centre, measured in the plane of the screen.
-    const tall = Math.tan(fov / 2) * far;
+    const half = Math.tan(fov / 2) * far;
     const side: Vec = unit([Math.cos(ya), -Math.sin(ya), 0]);
     const up: Vec = [-Math.sin(ya) * Math.sin(pa), -Math.cos(ya) * Math.sin(pa), Math.cos(pa)];
-    target = add(add(target, side, ((left + right) / 2) * tall * aspect), up, ((low + high) / 2) * tall);
+    target = add(add(target, side, ((left + right) / 2) * half * aspect), up, ((low + high) / 2) * half);
     far *= size;
   }
-  return { ...make(far / zoom, target), cuts, ceiling: false, width, height };
+  const { eye, matrix } = make(far / zoom, target);
+  // From the free part to the whole picture
+  const [sx, sy] = [wide / width, tall / height];
+  const [cx, cy] = [((free.left + wide / 2) / width) * 2 - 1, 1 - ((free.top + tall / 2) / height) * 2];
+  const onto = new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, cx, cy, 0, 1]);
+  return { eye, matrix: multiply(onto, matrix), cuts, ceiling: false, width, height };
 }
 
 /** Looks straight at the upper wall like a section drawing: the wall stays a rectangle and the floor opens towards the viewer. */

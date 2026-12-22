@@ -5,11 +5,12 @@ import { useId, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { roleOf } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
-import { isWay, lengthOf, onWall, wallLine } from "@/room/openings";
-import { footprint, type Item, type Opening, type Plan, rectOf, type Side, wallDepth } from "@/room/plan";
+import { isWay, onWall } from "@/room/openings";
+import { footprint, type Item, type Opening, type Plan, rectOf, wallDepth } from "@/room/plan";
 import type { Patch } from "@/room/sun";
 import { clearWidth, type Passage } from "@/room/walk";
 import { useLocale } from "@/use-locale";
+import { type Around, around, type Measures } from "./around";
 import { Dimension } from "./Dimension";
 import type { Choice, Grip, Hold, Tape } from "./hold";
 import { nameOf, stacked } from "./names";
@@ -43,7 +44,7 @@ type Props = {
   plan: Plan;
   /** Pixels for one centimetre. */
   scale: number;
-  /** Room for dimension lines around the walls, in pixels. */
+  /** Pixels around the walls that stay free in any case. */
   margin?: number;
   patches?: readonly Patch[];
   choice?: Choice | null;
@@ -51,8 +52,7 @@ type Props = {
   ways?: readonly Passage[];
   tape?: Tape | null;
   labels?: boolean;
-  /** Dimension lines of the whole room and of the selected piece. */
-  measures?: boolean;
+  measures?: Measures;
   /** Without this the drawing is a picture. */
   hold?: Hold;
   /** Where somebody stands in the room, and which way they look. */
@@ -61,13 +61,15 @@ type Props = {
   className?: string;
 };
 
-export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = null, ways = [], tape = null, labels = true, measures = false, hold, stand = null, title, className = "" }: Props) {
+export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = null, ways = [], tape = null, labels = true, measures = "none", hold, stand = null, title, className = "" }: Props) {
   useLocale();
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
   const unit = 1 / scale;
-  const m = margin * unit + T;
+  const space = around(plan, scale, measures, margin);
+  const [left, top] = [T + space.left.margin * unit, T + space.top.margin * unit];
+  const [wide, tall] = [plan.w + left + T + space.right.margin * unit, plan.d + top + T + space.bottom.margin * unit];
   const chosen = choice?.type === "item" ? plan.items.find((one) => one.id === choice.id) : undefined;
 
   const at = (event: { clientX: number; clientY: number }): Point => {
@@ -116,18 +118,6 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
     target.addEventListener("pointercancel", end);
   };
 
-  const edge = (side: Side, far: number): [Point, Point] => {
-    // Dimension lines run outside the walls, the overall one farther out than the chain of a piece.
-    const { inward } = wallLine(plan, side);
-    const long = lengthOf(plan, side);
-    const out = -(T + far * unit);
-    const [a, b] = [onWall(plan, side, 0, 0), onWall(plan, side, long, 0)];
-    return [
-      [a[0] + inward[0] * out, a[1] + inward[1] * out],
-      [b[0] + inward[0] * out, b[1] + inward[1] * out],
-    ];
-  };
-
   const interactive = Boolean(hold);
   const reachable = Boolean(hold?.key);
   const button = (one: Choice, name: string) =>
@@ -147,9 +137,9 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
     <svg
       ref={svg}
       className={`plan ${interactive ? "live" : ""} ${dragging ? "dragging" : ""} ${className}`}
-      viewBox={`${-m} ${-m} ${plan.w + 2 * m} ${plan.d + 2 * m}`}
-      width={(plan.w + 2 * m) * scale}
-      height={(plan.d + 2 * m) * scale}
+      viewBox={`${-left} ${-top} ${wide} ${tall}`}
+      width={wide * scale}
+      height={tall * scale}
       role={reachable ? "group" : "img"}
       aria-label={title}
       onPointerDown={press}
@@ -185,10 +175,11 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         const f = footprint(item);
         const name = nameOf(item);
         const size = Math.min(15 * unit, labelSize(name, f.w, f.d));
-        // A lamp that hangs over a table would only cover its name.
-        const readable = labels && item.kind !== "Hanging lamp" && size * scale >= 8.5;
+        // A lamp that hangs over a table would only cover its name, and walls have none.
+        const named = labels && item.kind !== "Hanging lamp" && item.kind !== "Wall block";
+        const readable = named && size * scale >= 8.5;
         // Names run along the longer side when they only fit that way.
-        const along = labels && !readable && item.kind !== "Hanging lamp" && f.d > f.w ? Math.min(15 * unit, labelSize(name, f.d, f.w)) : 0;
+        const along = named && !readable && f.d > f.w ? Math.min(15 * unit, labelSize(name, f.d, f.w)) : 0;
         const picked = chosen?.id === item.id;
         return (
           <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
@@ -207,11 +198,10 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
       {ways.map((one) => (
         <Dimension key={one.key} from={one.from} to={one.to} text={whole(one.width)} unit={unit} className={one.width < clearWidth ? "narrow" : "wide"} />
       ))}
-      {measures && (
+      {measures !== "none" && (
         <g {...silent}>
-          <Dimension from={edge("top", 34)[0]} to={edge("top", 34)[1]} text={whole(plan.w)} unit={unit} />
-          <Dimension from={edge("left", 34)[1]} to={edge("left", 34)[0]} text={whole(plan.d)} unit={unit} />
-          {chosen && <Chain plan={plan} item={chosen} unit={unit} />}
+          {measures === "all" ? <Whole plan={plan} x={-T - space.left.line * unit} y={-T - space.top.line * unit} unit={unit} /> : !chosen && <Whole plan={plan} {...beyond(plan, space, unit)} unit={unit} />}
+          {chosen && <Chain plan={plan} item={chosen} {...beyond(plan, space, unit)} unit={unit} />}
         </g>
       )}
       {tape && <TapeLine tape={tape} unit={unit} hold={hold} />}
@@ -225,10 +215,21 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
   );
 }
 
+type Lines = { plan: Plan; /** Where the upright and the level line run. */ x: number; y: number; unit: number };
+/** The lines on the right and below the plan. */
+const beyond = (plan: Plan, space: Around, unit: number) => ({ x: plan.w + T + space.right.line * unit, y: plan.d + T + space.bottom.line * unit });
+
+/** How large the room is. */
+const Whole = ({ plan, x, y, unit }: Lines) => (
+  <>
+    <Dimension from={[0, y]} to={[plan.w, y]} text={whole(plan.w)} unit={unit} />
+    <Dimension from={[x, plan.d]} to={[x, 0]} text={whole(plan.d)} unit={unit} />
+  </>
+);
+
 /** Wall, piece, wall: the three measures that say where something stands. */
-function Chain({ plan, item, unit }: { plan: Plan; item: Item; unit: number }) {
+function Chain({ plan, item, x, y, unit }: Lines & { item: Item }) {
   const r = rectOf(item);
-  const [y, x] = [plan.d + T + 24 * unit, plan.w + T + 24 * unit];
   const across: [number, number][] = [
     [0, r.x],
     [r.x, r.x + r.w],

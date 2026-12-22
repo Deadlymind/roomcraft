@@ -1,0 +1,221 @@
+/* The guide: the same plan again and again in the same place, a little further each time */
+.guide-head {
+  padding: clamp(40px, 6vw, 88px) var(--pad) clamp(28px, 4vw, 56px);
+}
+.guide-head p {
+  max-width: 30em;
+  margin-block-start: 18px;
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.4;
+}
+.step {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr);
+  gap: 24px clamp(28px, 6vw, 96px);
+  align-items: start;
+  padding: 0 var(--pad) clamp(40px, 5vw, 72px);
+}
+.step-words {
+  position: sticky;
+  inset-block-start: 40px;
+  display: grid;
+  gap: 16px;
+  max-width: 30em;
+  padding-block-start: 44px;
+}
+.step-try {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  margin-block-start: 6px;
+}
+.step-try label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 16px;
+}
+.step-try input {
+  width: 100%;
+  min-width: 0;
+}
+.step-try output {
+  min-width: 3.4em;
+  font-size: 22px;
+  font-weight: 500;
+  text-align: end;
+}
+.step-found {
+  padding: 10px 16px;
+  border: 1.5px solid var(--good);
+  color: var(--good);
+  font-weight: 500;
+}
+.step-found.red {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+.guide-plan {
+  min-width: 0;
+}
+
+/* Four hours of one morning on a white wall */
+.morning {
+  padding: clamp(48px, 7vw, 100px) var(--pad);
+  background: var(--sheet);
+}
+.morning .plan-floor {
+  fill: var(--ground);
+}
+.morning-words {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr);
+  gap: 16px clamp(28px, 6vw, 96px);
+  align-items: end;
+}
+.morning-words p {
+  max-width: 36em;
+}
+.morning-hours {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px clamp(14px, 2vw, 32px);
+  margin-block-start: clamp(28px, 4vw, 56px);
+}
+.morning-hours span {
+  display: block;
+  margin-block-start: 8px;
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.limits,
+.take,
+.hands {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr);
+  gap: 24px clamp(28px, 6vw, 96px);
+  align-items: start;
+  padding: clamp(48px, 7vw, 100px) var(--pad);
+}
+.limits h2,
+.take h2,
+.hands h2 {
+  max-width: 11em;
+}
+.limits dl {
+  display: grid;
+  gap: 34px;
+}
+.limits dt {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.limits dd {
+  display: grid;
+  gap: 10px;
+  max-width: 38em;
+  margin-block-start: 8px;
+}
+.take {
+  background: var(--cut);
+  color: var(--on-cut);
+}
+.take table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.take tr + tr {
+  border-block-start: 1px solid color-mix(in srgb, var(--on-cut) 32%, transparent);
+}
+.take :is(th, td) {
+  padding: 13px 0;
+  vertical-align: baseline;
+  text-align: start;
+}
+.take th {
+  width: 8.4em;
+  padding-inline-end: 20px;
+  font-size: 22px;
+  font-weight: 400;
+}
+.take td:last-child {
+  padding-inline-start: 20px;
+  text-align: end;
+  white-space: nowrap;
+}
+.hands dl {
+  columns: 2;
+  column-gap: clamp(28px, 4vw, 64px);
+}
+.hands dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--line);
+  break-inside: avoid;
+}
+.hands dd {
+  display: flex;
+  gap: 4px;
+}
+.hands kbd {
+  min-width: 30px;
+  height: 30px;
+  padding-inline: 8px;
+  border-color: var(--edge);
+  border-radius: 2px;
+  color: var(--ink);
+  font: 500 16px/1 var(--font);
+}
+.guide-end {
+  padding: 0 var(--pad) clamp(56px, 8vw, 110px);
+  text-align: center;
+}
+
+@media (max-width: 859px) {
+  .step,
+  .morning-words,
+  .limits,
+  .take,
+  .hands {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step-words {
+    position: static;
+    padding-block-start: 0;
+  }
+  .step .guide-plan {
+    margin-inline: calc(6px - var(--pad));
+  }
+  .morning-hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .hands dl {
+    columns: 1;
+  }
+  .take tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding-block: 12px;
+  }
+  .take :is(th, td) {
+    padding: 0;
+  }
+  .take th {
+    width: auto;
+  }
+  .take td:nth-child(2) {
+    grid-area: 2 / 1 / auto / span 2;
+    margin-block-start: 4px;
+  }
+}

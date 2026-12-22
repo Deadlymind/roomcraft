@@ -41,7 +41,10 @@ type Tab = (typeof tabs)[number]["id"];
 
 /** Keys with a meaning of their own stay with the control that has the focus. */
 const keepKeys = (event: React.KeyboardEvent) => {
-  if (event.target instanceof HTMLInputElement && !event.ctrlKey && !event.metaKey && event.key !== "Escape" && event.key !== "?") event.stopPropagation();
+  const { target, key } = event;
+  if (!(target instanceof HTMLInputElement) || event.ctrlKey || event.metaKey || key === "Escape" || key === "?") return;
+  // A slider or a box needs only a few keys, a field for writing needs all of them.
+  if (!/^(range|radio|checkbox|color)$/.test(target.type) || /^(Arrow|Home|End|Page| )/.test(key)) event.stopPropagation();
 };
 
 export function Workspace() {
@@ -54,6 +57,7 @@ export function Workspace() {
   const [showWays, setShowWays] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [rooms, setRooms] = useState(false);
+  const [problem, setProblem] = useState<{ text: string } | null>(null);
   const locate: Locate = useRef(null);
   const both = comparing && doc.layouts.length > 1;
 
@@ -65,23 +69,43 @@ export function Workspace() {
   const spans = useMemo(() => (laterItem && sunny(laterItem.kind) ? sunOn(settled, laterSky, laterItem) : []), [settled, laterSky, laterItem]);
   const [playing, setPlaying] = useDayPlayer(doc.sky, time, setTime);
 
-  // Another room was opened: walk in, or at least stand in the right one.
-  const { show, enterRoom, solid } = look;
+  // Another room was opened: look at it from its best side, or walk in.
+  const { show, reset } = look;
+  /** The browser can't draw in 3D. */
+  const flat = useRef(false);
   const seen = useRef(0);
   useEffect(() => {
     if (visit.count === seen.current) return;
     seen.current = visit.count;
     setComparing(false);
-    if (visit.inside) show("inside");
-    if (visit.inside || solid === "inside") enterRoom();
-  }, [visit, show, enterRoom, solid]);
+    reset();
+    if (visit.inside && !flat.current) show("inside");
+  }, [visit, show, reset]);
+
+  // Without 3D the plan is the view to work in, so it takes the large place.
+  const fallBack = () => {
+    if (flat.current) return;
+    flat.current = true;
+    show("plan");
+  };
+
+  // While a sheet is open, Escape closes it and does nothing else.
+  useEffect(() => {
+    const only = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && document.querySelector(":popover-open")) event.stopPropagation();
+    };
+    window.addEventListener("keydown", only, true);
+    return () => window.removeEventListener("keydown", only, true);
+  }, []);
 
   const read = async (file: File) => {
     try {
       room.open(parseRoom(await file.text()));
       setRooms(false);
     } catch (error) {
-      toast.error(t("{name} can’t be opened", { name: file.name }), { description: error instanceof RoomError ? t(error.message) : t("The browser could not read the file. Choose it again.") });
+      const [what, why] = [t("{name} can’t be opened", { name: file.name }), error instanceof RoomError ? t(error.message) : t("The browser could not read the file. Choose it again.")];
+      if (rooms) setProblem({ text: `${what}. ${why}` });
+      else toast.error(what, { description: why });
     }
   };
   const intake = useIntake({ accept: ".json,application/json", dropText: t("Drop to open the room"), onFiles: ([file]) => void read(file) });
@@ -94,10 +118,13 @@ export function Workspace() {
     // It lies across the middle of the room at first, where both ends are in view.
     room.setTape({ a: [Math.round(plan.w * 0.3), Math.round(plan.d * 0.62)], b: [Math.round(plan.w * 0.7), Math.round(plan.d * 0.62)] });
   };
-  const own = () => {
-    if (!room.add("Box", { name: t("My piece") })) return;
+  /** Opens the panel where a new piece gets its name and size. */
+  const name = () => {
     setTab("piece");
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-field="name"]')?.select());
+  };
+  const own = () => {
+    if (room.add("Box", { name: t("My piece") })) name();
   };
 
   const picked = Boolean(item || opening);
@@ -137,7 +164,7 @@ export function Workspace() {
     { id: "inside", title: t("Walk in"), group: view, run: () => look.show("inside") },
     { id: "play", title: playing ? t("Stop the day") : t("Play the day"), group: view, keys: "space", run: () => setPlaying(!playing) },
     { id: "tape", title: t("Measure a distance on the floor"), group: view, run: measureTape },
-    { id: "ways", title: t("Show how wide the ways are"), group: view, run: () => setShowWays(!showWays) },
+    { id: "ways", title: t("Walkways: show how wide the ways are"), group: view, run: () => setShowWays(!showWays) },
     { id: "compare", title: t("Compare the two layouts"), group: view, run: () => setComparing(!comparing), when: doc.layouts.length > 1 },
     { id: "reset", title: t("Reset view"), group: view, keys: "home", run: look.reset },
     ...arrow("left", "arrowleft", t("Move the piece, or look, to the left"), -1, 0),
@@ -185,17 +212,17 @@ export function Workspace() {
           }}
         />
       ) : (
-        <Stage room={room} look={look} sun={sun} patches={patches} ways={found.passages} showWays={showWays} onWays={setShowWays} onMeasure={measureTape} locate={locate} />
+        <Stage room={room} look={look} sun={sun} patches={patches} ways={found.passages} showWays={showWays} onWays={setShowWays} onMeasure={measureTape} locate={locate} onBroken={fallBack} />
       )}
       <Sill sky={doc.sky} time={time} onTime={setTime} sunny={spans} onDay={() => setTab("sun")} playing={playing} onPlay={setPlaying} />
-      <Frieze onAdd={(kind) => room.add(kind)} onOpening={(kind) => room.addHole(kind)} onOwn={own} carry={room.bring} locate={locate} />
+      <Frieze onAdd={(kind) => room.add(kind)} onOpening={(kind) => room.addHole(kind)} onOwn={own} onOwned={name} carry={room.bring} locate={locate} />
       <aside className="side" aria-label={t("Measures and settings")}>
         {!both && (
           <div className={smallPlan ? "second second-plan" : "second second-room"}>
             {smallPlan ? (
               <PlanView small plan={plan} patches={patches} room={room} hold={second} ways={found.passages} showWays={false} stand={look.view === "inside" ? look.stand : null} />
             ) : (
-              <RoomView plan={plan} sun={sun} look={look} room={room} hold={second} ways={[]} showWays={false} label={t("Room with furniture to move")} />
+              <RoomView plan={plan} sun={sun} look={look} room={room} hold={second} ways={[]} showWays={false} label={t("Room with furniture to move")} onBroken={fallBack} />
             )}
             <button type="button" className="swap" onClick={look.swap} aria-label={smallPlan ? t("Show the plan large") : t("Show the room large")} title={smallPlan ? t("Show the plan large") : t("Show the room large")}>
               <ArrowLeftRight size={19} strokeWidth={1.75} aria-hidden="true" />
@@ -219,7 +246,7 @@ export function Workspace() {
         </div>
         <div className="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`} tabIndex={-1}>
           {tab === "room" ? (
-            <RoomPanel room={room} comparing={both} onCompare={setComparing} />
+            <RoomPanel room={room} comparing={both} onCompare={setComparing} onOpening={() => setTab("piece")} />
           ) : tab === "sun" ? (
             <SunPanel room={room} sun={sun} />
           ) : tab === "list" ? (
@@ -237,7 +264,11 @@ export function Workspace() {
       </p>
       <Rooms
         open={rooms}
-        onClose={() => setRooms(false)}
+        problem={problem}
+        onClose={() => {
+          setRooms(false);
+          setProblem(null);
+        }}
         onStart={(name) => {
           room.start(name);
           setRooms(false);

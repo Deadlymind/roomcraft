@@ -10,7 +10,8 @@ const fillOf = (tone: Tone, color: string): string => `rgb(${toneOf(tone, rgb(co
 
 /** The paths of a piece from above, tinted like the drawing they are in. */
 export const Drawing = memo(function Drawing({ item: { kind, w, d, h, color } }: { item: Pick<Item, "kind" | "w" | "d" | "h" | "color"> }) {
-  return planSymbol(kind, w, d, h).map((shape, index) => <path key={`${index}-${shape.tone}`} d={shape.d} style={kind === "Hanging lamp" ? undefined : { fill: `color-mix(in srgb, ${fillOf(shape.tone, color)} var(--tint), var(--sheet))` }} />);
+  const paint = (tone: Tone) => (tone === "cut" ? "var(--cut)" : `color-mix(in srgb, ${fillOf(tone, color)} var(--tint), var(--sheet))`);
+  return planSymbol(kind, w, d, h).map((shape, index) => <path key={`${index}-${shape.tone}`} d={shape.d} style={kind === "Hanging lamp" ? undefined : { fill: paint(shape.tone) }} />);
 });
 
 /** A piece from above, turned as it stands, no larger than `most` pixels. */

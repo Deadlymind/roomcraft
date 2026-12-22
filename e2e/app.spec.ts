@@ -17,6 +17,19 @@ const onPlan = (page: Page, id: number) => page.locator(`.stage [data-grip="item
 const nameOf = (page: Page) => page.getByRole("textbox", { name: "Name of the room" });
 const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
 const message = (page: Page, text: string | RegExp) => page.getByRole("status").or(page.getByRole("alert")).filter({ hasText: text });
+/** What the panel says once a room has been opened. Before that, the first piece of the sample is selected. */
+const nothingChosen = (page: Page) => panel(page).getByRole("heading", { name: "Nothing is selected" });
+
+/** Takes a picture as soon as every room on the screen has been painted sharp and stands still. */
+async function snap(page: Page, name: string): Promise<void> {
+  const painted = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("canvas[data-painted]")].map((one) => one.dataset.painted).join());
+  let before = "";
+  for (let now = await painted(); now !== before; now = await painted()) {
+    before = now;
+    await page.waitForTimeout(500);
+  }
+  await shoot(page, name);
+}
 
 /** Opens the editor and waits for its first picture. */
 async function openEditor(page: Page, address = "/editor/"): Promise<void> {
@@ -90,9 +103,10 @@ test.describe("on the home page", () => {
     await expect(left).not.toHaveText("296");
     const moved = (await left.textContent()) ?? "";
     await expect(open(page)).not.toHaveAttribute("href", before);
-    await shoot(page, "app-home-moved");
+    await snap(page, "app-home-moved");
     await open(page).click();
     await expect(page).toHaveURL(/\/editor\/$/);
+    await expect(nothingChosen(page)).toBeVisible();
     await inRoom(page, 4).focus();
     await expect(number(page, "To the left wall")).toHaveValue(moved);
     expect(problems).toEqual([]);
@@ -105,7 +119,7 @@ test.describe("on the home page", () => {
     await press(page, "ArrowLeft", 4);
     await expect(page.locator("#hero-help")).toHaveText("Only 54 cm to walk through there. A person needs 60.");
     await expect(page.locator(".hero-stage .mark-label")).toHaveText("54 cm");
-    await shoot(page, "app-home-narrow");
+    await snap(page, "app-home-narrow");
     await press(page, "ArrowRight", 4);
     await expect(page.locator("#hero-help")).toHaveText("Every way is wide enough. The narrowest is 63 cm.");
   });
@@ -121,7 +135,7 @@ test.describe("on the home page", () => {
     await page.keyboard.press("End");
     await expect(page.locator(".sun-rail output")).toHaveText("22:00");
     await expect(light).toHaveCount(0);
-    await shoot(page, "app-home-evening");
+    await snap(page, "app-home-evening");
   });
 });
 
@@ -132,11 +146,11 @@ test.describe("in the editor", () => {
     await openEditor(page);
     const [left, upper] = [number(page, "To the left wall"), number(page, "To the upper wall")];
     await expect(left).toHaveValue("296");
-    await shoot(page, "app-editor");
+    await snap(page, "app-editor");
     await drag(page, await middle(inRoom(page, 4)), [-60, 50]);
     await expect(left).not.toHaveValue("296");
     const moved = [await left.inputValue(), await upper.inputValue()];
-    await shoot(page, "app-moved");
+    await snap(page, "app-moved");
     const bar = page.locator(".bar");
     await bar.getByRole("button", { name: "Undo" }).click();
     await expect(left).toHaveValue("296");
@@ -177,7 +191,7 @@ test.describe("in the editor", () => {
     const width = number(page, "Width");
     await width.press("ControlOrMeta+a");
     await width.pressSequentially("120");
-    await expect(page.locator(".stage-foot")).toContainText("120 × 86 × 78 cm");
+    await expect(inRoom(page, 4)).toHaveAccessibleName(/120 × 86 cm/);
     await expect(width).toHaveValue("120");
     // One step back, not three.
     await page.locator(".bar").getByRole("button", { name: "Undo" }).click();
@@ -203,7 +217,7 @@ test.describe("in the editor", () => {
     await plant.scrollIntoViewIfNeeded();
     await carry(page, await middle(plant), await middle(stage(page)));
     await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(13);
-    await shoot(page, "app-carry");
+    await snap(page, "app-carry");
     await page.mouse.up();
     await expect(panel(page).getByRole("heading", { name: "Plant" })).toBeVisible();
     await page.locator(".bar").getByRole("button", { name: "Undo" }).click();
@@ -236,15 +250,15 @@ test.describe("in the editor", () => {
     const note = page.locator(".note");
     await expect(note).toContainText("Nothing is in the way. The narrowest way is 63 cm wide.");
     await openTab(page, "Room");
-    await shoot(page, "app-room-tab");
+    await snap(page, "app-room-tab");
+    // The panel goes on to the door that was picked.
     await panel(page).getByRole("button", { name: /^Door/ }).click();
     await expect(number(page, "To the upper wall")).toHaveValue("335");
-    // The panel follows what is selected when it shows the piece.
-    await shoot(page, "app-door");
+    await snap(page, "app-door");
     await inRoom(page, 6).focus();
     await number(page, "To the upper wall").fill("320");
     await expect(note).toContainText("Shelf stands in the way of a door.");
-    await shoot(page, "app-blocked");
+    await snap(page, "app-blocked");
     await page.locator('.stage [data-piece="opening 3"]').focus();
     await panel(page).getByRole("radio", { name: "Outwards" }).check();
     await expect(note).not.toContainText("in the way of a door");
@@ -256,20 +270,20 @@ test.describe("in the editor", () => {
     await page.getByRole("button", { name: "Show the plan large" }).click();
     await expect(stage(page).getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeVisible();
     await onPlan(page, 4).focus();
-    await shoot(page, "app-plan");
+    await snap(page, "app-plan");
     await drag(page, await middle(page.locator('.stage [data-grip="opening 3"] .plan-hit')), [0, -40]);
     const at = Number(await number(page, "To the upper wall").inputValue());
     expect(at).toBeGreaterThan(270);
     expect(at).toBeLessThan(320);
 
-    await stage(page).getByRole("button", { name: "Measure", exact: true }).click();
+    await stage(page).getByRole("button", { name: "Measure a distance on the floor" }).click();
     await expect(page.locator(".tape")).toContainText("288 cm");
     await stage(page).getByRole("button", { name: "End of the measuring tape" }).focus();
     await page.keyboard.press("Shift+ArrowRight");
     await expect(page.locator(".tape")).toContainText("298 cm");
-    await stage(page).getByRole("button", { name: "Walkways", exact: true }).click();
+    await stage(page).getByRole("button", { name: /^Walkways/ }).click();
     await expect(page.locator(".stage .dimension.wide").first()).toBeVisible();
-    await shoot(page, "app-plan-measured");
+    await snap(page, "app-plan-measured");
     await drag(page, await middle(stage(page).getByRole("button", { name: "Start of the measuring tape" })), [60, 60]);
     await expect(page.locator(".tape")).not.toContainText("298 cm");
   });
@@ -280,8 +294,7 @@ test.describe("in the editor", () => {
     await expect(page).toHaveURL(/\/editor\/$/);
     await expect(nameOf(page)).toHaveValue("Kitchen");
     await expect(page.getByRole("radio", { name: "Walk in" })).toBeChecked();
-    await settle(page, 600);
-    await shoot(page, "app-inside");
+    await snap(page, "app-inside");
     const place = page.locator(".second .stand");
     const stood = async () => (await place.getAttribute("transform")) ?? "";
     let before = await stood();
@@ -302,7 +315,7 @@ test.describe("in the editor", () => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page);
     await openTab(page, "Sun");
-    await shoot(page, "app-sun-tab");
+    await snap(page, "app-sun-tab");
     await panel(page).getByRole("combobox", { name: "Nearest city" }).selectOption("Europe/Oslo");
     await panel(page).getByRole("button", { name: "Longest day" }).click();
     await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(/^Sun from 3:5\d to 22:4\d$/);
@@ -319,6 +332,15 @@ test.describe("in the editor", () => {
     const stopped = await time.inputValue();
     await page.waitForTimeout(300);
     await expect(time).toHaveValue(stopped);
+    // A time can be typed the way people write it. What is no time changes nothing.
+    await time.fill("6.45 pm");
+    await time.press("Enter");
+    await expect(time).toHaveValue("18:45");
+    await time.fill("tea time");
+    await time.press("Enter");
+    await expect(time).toHaveValue("18:45");
+    await time.press("Shift+ArrowUp");
+    await expect(time).toHaveValue("19:45");
   });
 
   test("two layouts of one room can be compared, and one of them kept", async ({ page }) => {
@@ -333,7 +355,7 @@ test.describe("in the editor", () => {
     await expect(a).toContainText("11");
     await expect(b).toContainText("10");
     await expect(b.locator("canvas[data-painted]")).toBeAttached();
-    await shoot(page, "app-compare");
+    await snap(page, "app-compare");
     await b.getByRole("button", { name: "Keep only layout B" }).click();
     await expect(message(page, "Kept layout B")).toBeVisible();
     await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(10);
@@ -346,7 +368,7 @@ test.describe("in the editor", () => {
     await number(page, "To the left wall").fill("320");
     await expect(page.locator(".kept")).toContainText("Kept on this device");
     await page.reload();
-    await settle(page);
+    await expect(nothingChosen(page)).toBeVisible();
     await inRoom(page, 4).focus();
     await expect(number(page, "To the left wall")).toHaveValue("320");
   });
@@ -359,7 +381,7 @@ test.describe("in the editor", () => {
     const button = page.getByRole("button", { name: "Rooms", exact: true });
     await button.click();
     await expect(rooms.getByText("No other rooms yet.")).toBeVisible();
-    await shoot(page, "app-rooms");
+    await snap(page, "app-rooms");
     await rooms.getByRole("button", { name: /Bathroom/ }).click();
     await expect(rooms).toBeHidden();
     await expect(nameOf(page)).toHaveValue("Bathroom");
@@ -367,6 +389,7 @@ test.describe("in the editor", () => {
     const kept = rooms.getByRole("button", { name: /Floor plan.*Grandma’s lounge/ });
     await rooms.getByRole("button", { name: "Remove Grandma’s lounge from this device" }).click();
     await expect(kept).toHaveCount(0);
+    await snap(page, "app-rooms-removed");
     await message(page, "Removed Grandma’s lounge").getByRole("button", { name: "Undo" }).click();
     await kept.click();
     await expect(nameOf(page)).toHaveValue("Grandma’s lounge");
@@ -395,8 +418,11 @@ test.describe("what leaves the editor", () => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page);
     await page.getByRole("button", { name: "More ways to save this room" }).click();
-    await shoot(page, "app-save-menu");
+    await snap(page, "app-save-menu");
+    // Escape closes the menu and leaves the armchair selected.
     await page.keyboard.press("Escape");
+    await expect(page.locator(".menu-sheet")).toBeHidden();
+    await expect(panel(page).getByRole("heading", { name: "Armchair" })).toBeVisible();
 
     const picture = await saveAs(page, "Picture");
     expect(picture.name).toBe("Lounge.png");
@@ -445,6 +471,7 @@ test.describe("what leaves the editor", () => {
     await openEditor(friend, address);
     await expect(nameOf(friend)).toHaveValue("Attic");
     await expect(friend).toHaveURL(/\/editor\/$/);
+    await expect(nothingChosen(friend)).toBeVisible();
     await inRoom(friend, 4).focus();
     await expect(number(friend, "To the left wall")).toHaveValue("310");
     await elsewhere.close();
@@ -457,7 +484,7 @@ test.describe("when something goes wrong", () => {
     await openEditor(page);
     await page.locator('input[type="file"]').setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"title":"Shopping"}') });
     await expect(message(page, "notes.json can’t be opened")).toBeVisible();
-    await shoot(page, "app-error");
+    await snap(page, "app-error");
     await expect(inRoom(page, 2)).toHaveCount(1);
     await page.goto("/editor/#room=1damaged");
     await expect(message(page, "The room in this link can’t be opened")).toBeVisible();
@@ -472,11 +499,15 @@ test.describe("when something goes wrong", () => {
         return type === "webgl2" ? null : get.call(this, type as "2d", options as CanvasRenderingContext2DSettings);
       } as typeof get;
     });
+    await page.goto("/");
+    await expect(page.locator("#hero-help")).toHaveText("Further down is the plan of this room, where every piece can be dragged.");
+    await settle(page, 1500);
+    await shoot(page, "app-no-3d-home");
     await page.goto("/editor/");
+    await expect(page.getByText("This browser can’t draw in 3D.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Plan" })).toBeChecked();
     await settle(page);
-    await expect(stage(page).getByText("This browser can’t draw in 3D.")).toBeVisible();
     await shoot(page, "app-no-3d");
-    await page.getByText("Plan", { exact: true }).click();
     await onPlan(page, 4).focus();
     await page.keyboard.press("ArrowRight");
     await expect(number(page, "To the left wall")).toHaveValue("297");
@@ -506,7 +537,7 @@ test.describe("on a phone", () => {
     await chair.scrollIntoViewIfNeeded();
     await swipe(page, await middle(chair), [40, 30]);
     await expect(left).not.toHaveText("296");
-    await shoot(page, "app-phone-home-moved");
+    await snap(page, "app-phone-home-moved");
     const top = await page.evaluate(() => window.scrollY);
     const box = await page.locator(".hero-stage").boundingBox();
     if (!box) throw new Error("No room");
@@ -520,7 +551,7 @@ test.describe("on a phone", () => {
     await openEditor(page);
     expect(await overflow(page)).toEqual([]);
     await openTab(page, "Add");
-    await shoot(page, "app-phone-add");
+    await snap(page, "app-phone-add");
     await page.getByRole("toolbar", { name: "Pieces to add" }).getByRole("button", { name: "Side table" }).tap();
     await expect(page.locator(".stage [data-piece^=item]")).toHaveCount(12);
     await page.locator(".bar").getByRole("button", { name: "Undo" }).tap();
@@ -530,31 +561,80 @@ test.describe("on a phone", () => {
     await swipe(page, await middle(inRoom(page, 4)), [30, 20]);
     await expect(number(page, "To the left wall")).not.toHaveValue("296");
     const moved = await number(page, "To the left wall").inputValue();
-    await shoot(page, "app-phone-piece");
+    await snap(page, "app-phone-piece");
     for (const name of ["Room", "Sun", "List"]) {
       await openTab(page, name);
-      await settle(page, 400);
-      await shoot(page, `app-phone-${name.toLowerCase()}`);
+      await snap(page, `app-phone-${name.toLowerCase()}`);
     }
     const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).tap());
     expect(file.bytes.subarray(0, 5).toString()).toBe("%PDF-");
     await expect(page.locator(".kept")).toContainText("Kept on this device");
     await page.reload();
-    await settle(page);
+    await expect(nothingChosen(page)).toBeVisible();
     await inRoom(page, 4).focus();
-    await openTab(page, "Piece");
     await expect(number(page, "To the left wall")).toHaveValue(moved);
     expect(problems).toEqual([]);
   });
 
-  test("the plan and the room change places with a tap", async ({ page }) => {
+  test("one tap leads to the plan, into the room and out again", async ({ page }) => {
     await openEditor(page);
-    await page.getByRole("button", { name: "Show the plan large" }).tap();
+    const view = (name: string) => stage(page).getByRole("radio", { name });
+    await view("Plan").tap();
     await expect(stage(page).getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeVisible();
-    await settle(page, 400);
-    await shoot(page, "app-phone-plan");
-    await page.getByRole("button", { name: "Show the room large" }).tap();
-    await expect(page.getByRole("radio", { name: "Room" })).toBeChecked();
+    await snap(page, "app-phone-plan");
+    await view("Walk in").tap();
+    await expect(page.getByRole("button", { name: "Step forwards" })).toBeVisible();
+    await snap(page, "app-phone-inside");
+    await view("Room").tap();
+    await expect(inRoom(page, 4)).toBeAttached();
+    await inRoom(page, 4).focus();
+    await stage(page).getByRole("button", { name: "Turn by 90°" }).tap();
+    await expect(inRoom(page, 4)).toHaveAccessibleName(/Armchair/);
+    await stage(page).getByRole("button", { name: "Remove piece" }).tap();
+    await expect(inRoom(page, 4)).toHaveCount(0);
+  });
+
+  test("two layouts stand side by side on a small screen as well", async ({ page }) => {
+    await openEditor(page);
+    await openTab(page, "Room");
+    await panel(page).getByRole("button", { name: "Try a second layout" }).tap();
+    await panel(page).getByRole("button", { name: "Compare" }).tap();
+    await expect(page.getByRole("region", { name: "Layout B" }).locator("canvas[data-painted]")).toBeAttached();
+    expect(await overflow(page)).toEqual([]);
+    await snap(page, "app-phone-compare");
+  });
+});
+
+test.describe("on the other pages", () => {
+  test("the guide shows how a wardrobe narrows the way beside the bed", async ({ page }) => {
+    await page.goto("/guide/");
+    await settle(page);
+    const found = page.locator(".step-found");
+    await expect(found).toHaveText("45 cm are left beside the bed. A person needs 60.");
+    await page.getByRole("slider", { name: "Depth of the wardrobe" }).focus();
+    await press(page, "ArrowLeft", 20);
+    await expect(found).toHaveText("65 cm are left beside the bed. That is enough.");
+  });
+
+  test("the privacy page lists the rooms of this browser and clears them", async ({ page }) => {
+    await page.goto("/privacy/");
+    const clear = page.getByRole("button", { name: "Clear saved work" });
+    await expect(message(page, "No room is kept here at the moment.")).toBeVisible();
+    await expect(clear).toBeDisabled();
+    await openEditor(page);
+    await nameOf(page).fill("Boathouse");
+    await expect(page.locator(".kept")).toContainText("Kept on this device");
+    await page.goto("/privacy/");
+    const row = page.getByRole("listitem").filter({ hasText: "Boathouse" });
+    await expect(row).toContainText("In the editor");
+    await shoot(page, "app-privacy-kept");
+    await clear.click();
+    await expect(row).toHaveCount(0);
+    await message(page, "Your rooms are gone from this browser.").getByRole("button", { name: "Undo" }).click();
+    await expect(row).toHaveCount(1);
+    await clear.click();
+    await openEditor(page);
+    await expect(nameOf(page)).toHaveValue("Lounge");
   });
 });
 
@@ -566,8 +646,8 @@ for (const theme of ["light", "dark"] as const)
     await openEditor(page);
     const found: Record<string, string[]> = {};
     const look = async (state: string) => {
-      await settle(page, 350);
-      if (theme === "dark") await shoot(page, `app-dark-${state}`);
+      if (theme === "dark") await snap(page, `app-dark-${state}`);
+      else await settle(page, 350);
       const serious = await barriers(page);
       if (serious.length) found[state] = serious;
     };
@@ -576,6 +656,7 @@ for (const theme of ["light", "dark"] as const)
       await look(`tab-${name.toLowerCase()}`);
     }
     // A shelf in front of the door and a chair on the table, so that there is something to complain about.
+    await openTab(page, "Piece");
     await inRoom(page, 6).focus();
     await number(page, "To the upper wall").fill("320");
     await inRoom(page, 4).focus();
@@ -585,7 +666,7 @@ for (const theme of ["light", "dark"] as const)
     await page.keyboard.press("Escape");
     await page.locator("body").press("v");
     await look("plan");
-    await page.getByText("Walk in", { exact: true }).click();
+    await page.getByRole("radio", { name: "Walk in" }).check();
     await look("inside");
     await page.getByRole("button", { name: "Try a second layout" }).click();
     await page.getByRole("button", { name: "Compare" }).click();
@@ -599,6 +680,7 @@ for (const [name, width, height] of [
   ["small-phone", 360, 740],
   ["small-tablet", 768, 1024],
   ["small-laptop", 1024, 700],
+  ["short-window", 1280, 720],
 ] as const)
   test(`fits a ${name.replace("-", " ")}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -606,6 +688,6 @@ for (const [name, width, height] of [
       await page.goto(address);
       await settle(page, 1500);
       expect(await overflow(page), address).toEqual([]);
-      await shoot(page, `app-${name}${address === "/" ? "-home" : "-editor"}`);
+      await snap(page, `app-${name}${address === "/" ? "-home" : "-editor"}`);
     }
   });

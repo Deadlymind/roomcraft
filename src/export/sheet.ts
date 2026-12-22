@@ -1,12 +1,13 @@
 // A plan as a list of marks on paper, in centimetres of the room. The picture and the PDF are both
 // drawn from this list, so they can't differ from each other.
+import { reachOut } from "@/drawing/around";
 import { nameOf, stacked } from "@/drawing/names";
 import { planSymbol } from "@/drawing/symbols";
 import { labelSize, whole } from "@/drawing/units";
 import { measure, openingPaths, outline, wallPath } from "@/drawing/walls";
 import type { Point, Rect } from "@/room/geometry";
 import { listOf } from "@/room/list";
-import { footprint, type Item, type Plan, wallDepth as T } from "@/room/plan";
+import { footprint, type Item, type Plan, type Side, wallDepth as T } from "@/room/plan";
 import type { Patch } from "@/room/sun";
 import { mix, rgb, type Rgb, type Tone, toneOf } from "@/scene/shapes";
 
@@ -22,7 +23,7 @@ const light = "#fff3d6";
 const fine = "#7f918a";
 export const hex = ([r, g, b]: Rgb): string => `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
 /** Pale enough to write on. */
-const tinted = (tone: Tone, main: Rgb): string => hex(mix([255, 255, 255], toneOf(tone, main), 0.46));
+const tinted = (tone: Tone, main: Rgb): string => (tone === "cut" ? ink : hex(mix([255, 255, 255], toneOf(tone, main), 0.46)));
 
 type Options = {
   /** Centimetres of the room for one point (or pixel) of the paper. */
@@ -83,7 +84,7 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
       if (number) write(whole(number), lamp ? item.x + w * 0.86 : item.x + 9 * unit, lamp ? item.y + d * 0.1 : item.y + d - 8 * unit, 8 * unit);
       continue;
     }
-    if (numbers && !number) continue;
+    if ((numbers && !number) || item.kind === "Wall block") continue;
     const text = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
     const [flat, upright] = [Math.min(9 * unit, labelSize(text, w, d)), Math.min(9 * unit, labelSize(text, d, w))];
     if (flat >= 5.4 * unit) write(text, mx, my, flat);
@@ -99,8 +100,10 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     marks.push({ type: "text", text, x: line.x, y: line.y, size: line.size, turn: line.turn, color: ink });
   };
   // Along each wall with an opening a chain of measures, and outside of it the whole length.
-  const chain = 16 * unit;
-  const outer = 34 * unit;
+  // Both begin where an open leaf ends.
+  const reach = reachOut(plan);
+  const chain = (side: Side) => Math.max(16 * unit, reach[side] && reach[side] + 13 * unit);
+  const outer = (side: Side) => chain(side) + 18 * unit;
   for (const side of ["top", "left", "right", "bottom"] as const) {
     const level = side === "top" || side === "bottom";
     const long = level ? plan.w : plan.d;
@@ -108,9 +111,9 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     const point = (along: number, far: number): Point => (level ? [along, out(far)] : [out(far), along]);
     const run = (a: number, b: number, far: number) => (level ? dimension(point(a, far), point(b, far)) : dimension(point(b, far), point(a, far)));
     const stops = [0, ...plan.openings.filter((one) => one.side === side).flatMap((one) => [one.at, one.at + one.w]), long].sort((a, b) => a - b);
-    if (stops.length > 2) for (let i = 1; i < stops.length; i += 1) run(stops[i - 1], stops[i], chain);
-    if (side === "top" || side === "left") run(0, long, outer);
+    if (stops.length > 2) for (let i = 1; i < stops.length; i += 1) run(stops[i - 1], stops[i], chain(side));
+    if (side === "top" || side === "left") run(0, long, outer(side));
   }
-  const edge = 50 * unit + T;
-  return { box: { x: -edge, y: -edge, w: plan.w + edge + T + 32 * unit, d: plan.d + edge + T + 32 * unit }, marks };
+  const [left, top] = [T + outer("left") + 16 * unit, T + outer("top") + 16 * unit];
+  return { box: { x: -left, y: -top, w: left + plan.w + T + chain("right") + 16 * unit, d: top + plan.d + T + chain("bottom") + 16 * unit }, marks };
 }

@@ -270,7 +270,7 @@ const parts: Record<Kind, (size: Size) => Part[]> = {
     const r = Math.min(w, h) * 0.29;
     return [box(0, 0, 1, w, d - 3, h - 1, "main", { round: 1.6 }), box(1, d - 3.4, h - 13, w - 2, 1.6, 11, "white"), rod([w * 0.78, d - 3, h - 7.4], [w * 0.78, d - 0.4, h - 7.4], 2.8, "metal"), rod([w / 2, d - 3.6, h * 0.45], [w / 2, d - 0.6, h * 0.45], r, "metal"), rod([w / 2, d - 0.9, h * 0.45], [w / 2, d, h * 0.45], r * 0.8, "screen")];
   },
-  "Wall block": ({ w, d, h }) => [box(0, 0, 0, w, d, h, "main")],
+  "Wall block": ({ w, d, h }) => [box(0, 0, 0, w, d, h - 0.5, "main"), box(0, 0, h - 0.5, w, d, 0.5, "cut")],
   Box: ({ w, d, h }) => [box(0, 0, 0, w, d, h, "main", { round: Math.min(1.6, h * 0.1) })],
 };
 

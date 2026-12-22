@@ -1,6 +1,5 @@
 "use client";
 // The catalogue: every piece as a drawing, all to one scale, standing on one floor.
-import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { OpeningFront, Silhouette } from "@/drawing/pieces";
 import { cm } from "@/drawing/units";
@@ -21,15 +20,17 @@ const building: Group = "Doors, windows, walls";
 type Props = {
   onAdd: (kind: Kind) => void;
   onOpening: (kind: OpeningKind) => void;
+  /** Adds a piece that the visitor names, and what follows when one was dragged into the room instead. */
   onOwn: () => void;
+  onOwned: () => void;
   /** Where the piece would stand while it is carried, or null outside the room. */
-  carry: { to: (kind: Kind, spot: Point | null) => void; drop: () => void };
+  carry: { to: (kind: Kind, spot: Point | null, more?: { name: string }) => void; drop: () => void };
   locate: Locate;
 };
 
 const isRtl = (element: Element): boolean => getComputedStyle(element).direction === "rtl";
 
-export function Frieze({ onAdd, onOpening, onOwn, carry, locate }: Props) {
+export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Props) {
   useLocale();
   const row = useRef<HTMLDivElement>(null);
   const [here, setHere] = useState<Group>(groups[0]);
@@ -90,7 +91,7 @@ export function Frieze({ onAdd, onOpening, onOwn, carry, locate }: Props) {
         target.setPointerCapture(pointerId);
       }
       const spot = locate.current?.(next.clientX, next.clientY) ?? null;
-      carry.to(kind, spot);
+      carry.to(kind, spot, kind === "Box" ? { name: t("My piece") } : undefined);
       setGhost(spot ? null : { kind, x: next.clientX, y: next.clientY });
     };
     const end = (next: PointerEvent) => {
@@ -100,8 +101,10 @@ export function Frieze({ onAdd, onOpening, onOwn, carry, locate }: Props) {
       window.removeEventListener("pointercancel", end);
       setGhost(null);
       if (!dragged.current) return;
-      if (next.type === "pointerup" && locate.current?.(next.clientX, next.clientY)) carry.drop();
-      else carry.to(kind, null);
+      if (next.type === "pointerup" && locate.current?.(next.clientX, next.clientY)) {
+        carry.drop();
+        if (kind === "Box") onOwned();
+      } else carry.to(kind, null);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
@@ -130,12 +133,32 @@ export function Frieze({ onAdd, onOpening, onOwn, carry, locate }: Props) {
             {group}
           </button>
         ))}
-        <button type="button" className="frieze-own" onClick={onOwn}>
-          <Plus size={18} strokeWidth={1.9} aria-hidden="true" />
-          <span>Your own piece</span>
-        </button>
       </div>
       <div className="frieze-row" ref={row} role="toolbar" aria-label={t("Pieces to add")} aria-orientation="horizontal" tabIndex={-1} onKeyDown={walk}>
+        <ul>
+          <li>
+            <button
+              type="button"
+              className="frieze-own"
+              data-kind="Box"
+              tabIndex={reached === "Box" ? 0 : -1}
+              title={t("Add a piece with your own name and size")}
+              onPointerDown={lift("Box")}
+              onClick={() => {
+                if (!dragged.current) onOwn();
+                dragged.current = false;
+              }}
+            >
+              <span className="frieze-stand" style={{ height: tallest * scale }}>
+                <svg className="own-piece" width="40" height="36" viewBox="0 0 40 36" aria-hidden="true">
+                  <path d="M1 36V1H39V36" strokeDasharray="5 4" />
+                  <path d="M20 11V26M12.5 18.5H27.5" />
+                </svg>
+              </span>
+              <span>Your own piece</span>
+            </button>
+          </li>
+        </ul>
         {groups.map((group) => (
           <ul key={group} data-group={group} aria-label={t(group)}>
             {group === building &&

@@ -2,6 +2,9 @@
 import { readKey, removeKey, writeKey } from "@/kit";
 import { pack, readSaved, type Saved } from "@/room/doc";
 
+/** Where the room in the editor is kept, and where the one of the first version was for as long as its tab was open. */
+export const draftKey = "room";
+export const oldDraft = "roomcraft.draft.v1";
 const key = "rooms";
 const most = 12;
 type Entry = { id: string; at: number; room: unknown };
@@ -23,12 +26,36 @@ export async function shelf(): Promise<Kept[]> {
   });
 }
 
-/** Puts a room on the shelf. The same room is not kept twice. */
-export async function shelve(saved: Saved): Promise<void> {
+/** Puts a room on the shelf, the newest first. The same room is not kept twice. */
+export async function shelve(saved: Saved, at = Date.now()): Promise<void> {
   const room = pack(saved);
   const same = JSON.stringify(room);
   const others = (await entries()).filter((one) => JSON.stringify(one.room) !== same);
-  await writeKey(key, [{ id: crypto.randomUUID(), at: Date.now(), room }, ...others].slice(0, most));
+  await writeKey(
+    key,
+    [{ id: crypto.randomUUID(), at, room }, ...others].sort((a, b) => b.at - a.at).slice(0, most),
+  );
+}
+
+/** The room in the editor, or null when nobody has worked on one. */
+export async function current(): Promise<Kept | null> {
+  const draft = await readKey<{ at: number; value: unknown }>(draftKey);
+  if (!draft) return null;
+  try {
+    return { id: draftKey, at: draft.at, saved: readSaved(draft.value) };
+  } catch {
+    return null;
+  }
+}
+
+/** Removes every room from this browser. What it returns puts them back. */
+export async function clearRooms(): Promise<() => Promise<void>> {
+  const before = await Promise.all([draftKey, key].map(async (name) => [name, await readKey(name)] as const));
+  for (const [name] of before) await removeKey(name);
+  window.sessionStorage.removeItem(oldDraft);
+  return async () => {
+    for (const [name, value] of before) if (value !== undefined) await writeKey(name, value);
+  };
 }
 
 export async function discard(id: string): Promise<void> {

@@ -1,0 +1,48 @@
+/* The questions stand on the left like the names of rooms, the answers beside them */
+.faq {
+  padding: clamp(40px, 6vw, 88px) var(--pad) clamp(56px, 8vw, 110px);
+}
+.faq h1 {
+  max-width: 13em;
+  margin-block-end: clamp(36px, 6vw, 84px);
+}
+.faq section {
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr);
+  gap: 12px clamp(28px, 6vw, 96px);
+  align-items: baseline;
+  padding-block: clamp(22px, 2.4vw, 34px);
+  border-block-start: 1.5px solid var(--ink);
+}
+.faq h2 {
+  max-width: 14em;
+  font-size: clamp(25px, 2.3vw, 34px);
+  line-height: 1.12;
+}
+.faq section > div {
+  display: grid;
+  gap: 12px;
+  max-width: 37em;
+  font-size: 19px;
+}
+.faq .plan {
+  margin-block-start: 14px;
+}
+.faq-more {
+  padding-block-start: 26px;
+  border-block-start: 1.5px solid var(--ink);
+  font-size: 19px;
+}
+.faq-more a {
+  display: inline-block;
+  padding-block: 8px;
+}
+@media (max-width: 859px) {
+  .faq section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .faq section > div,
+  .faq-more {
+    font-size: 18px;
+  }
+}

@@ -19,8 +19,7 @@
 .studio .btn.quiet:hover {
   background: var(--wash);
 }
-.studio [aria-pressed="true"].btn,
-.tool[aria-pressed="true"] {
+.studio [aria-pressed="true"].btn {
   background: var(--ink);
   color: var(--ground);
 }
@@ -131,13 +130,17 @@
   outline-offset: 3px;
 }
 
-/* The large view */
+/*
+  The large view. What one looks with stands on one side, what one does on the other, and the padding
+  of the view keeps the room and the plan clear of both.
+*/
 .stage {
   grid-area: stage;
   position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  container: stage / size;
 }
 .room-view,
 .plan-view {
@@ -145,18 +148,27 @@
   inset: 0;
   overflow: hidden;
 }
+.stage > .room-view {
+  --free: 14px 24px;
+  padding: var(--free);
+}
+.stage > .plan-view {
+  padding: 8px 108px;
+}
 .plan-view {
   display: grid;
   place-items: center;
 }
 .room-view .room-picture {
-  position: relative;
+  position: absolute;
+  inset: 0;
 }
 .massing {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  padding: var(--free, 0);
 }
 .room-view:has([data-painted]) .massing {
   display: none;
@@ -175,74 +187,110 @@
 .massing .massing-hole {
   fill: var(--light);
 }
-.stage-top {
+.stage-look,
+.stage-tools {
   position: absolute;
-  inset: 12px 16px auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
+  z-index: 2;
+  inset-block-start: 12px;
+  display: grid;
+  gap: 10px;
+  width: max-content;
 }
-.stage-top > * {
-  pointer-events: auto;
+.stage-look {
+  inset-inline-start: 14px;
 }
 .stage-tools {
-  display: flex;
-  gap: 2px;
+  inset-inline-end: 14px;
 }
-.tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 13px;
-  border: 0;
-  border-radius: 2px;
+.tools {
+  display: grid;
+}
+/* A tool carries its name, so nobody has to guess what the drawing means. */
+.tool,
+.stage .views label > span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 80px;
+  min-height: 54px;
+  padding: 6px 7px 5px;
+  border: 1.5px solid var(--ink);
   background: var(--ground);
-  font-size: 17px;
+  font-size: 16px;
+  line-height: 1.1;
+}
+.tool + .tool,
+.stage .views label + label {
+  margin-block-start: -1.5px;
+}
+.stage .views > div {
+  display: grid;
+}
+.stage .views label + label {
+  margin-inline-start: 0;
 }
 .tool:hover {
   background: color-mix(in srgb, var(--ink) 9%, var(--ground));
 }
-.tool[aria-pressed="true"]:hover {
+.tool[aria-pressed="true"],
+.tool[aria-pressed="true"]:hover,
+.stage .views input:checked + span {
   background: var(--ink);
+  color: var(--ground);
 }
-.stage-foot {
+.tool:focus-visible {
+  z-index: 1;
+}
+.stage-hint {
   position: absolute;
-  inset-block-end: 10px;
-  inset-inline-start: 16px;
-  display: flex;
-  align-items: center;
-  max-width: calc(100% - 32px);
-  background: var(--ground);
-}
-.stage-foot p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 12px;
-  padding: 4px 14px 4px 0;
-}
-[dir="rtl"] .stage-foot p {
-  padding: 4px 0 4px 14px;
-}
-.stage-foot strong {
-  font-size: 21px;
-}
-.stage-foot p > span,
-.stage-foot .stage-hint {
+  inset-block-end: 12px;
+  inset-inline-end: 16px;
+  max-width: 200px;
   color: var(--muted);
+  line-height: 1.25;
+  text-align: end;
+  text-wrap: balance;
+  pointer-events: none;
 }
-.stage-foot .stage-hint {
-  padding-block: 9px;
+.stage.inside .stage-hint {
+  inset-inline: 14px auto;
+  max-width: 290px;
+  padding: 8px 12px;
+  background: var(--ground);
+  color: var(--ink);
+  text-align: start;
 }
 .steps {
   position: absolute;
-  inset-block-end: 10px;
-  inset-inline-end: 16px;
+  z-index: 2;
+  inset-block-end: 12px;
+  inset-inline-end: 14px;
   display: flex;
+  border: 1.5px solid var(--ink);
   background: var(--ground);
+}
+@container stage (max-width: 880px) {
+  .stage > .room-view {
+    --free: 12px 62px;
+  }
+  .stage > .plan-view {
+    padding-inline: 86px;
+  }
+  .stage-look {
+    inset-inline-start: 8px;
+  }
+  .stage-tools {
+    inset-inline-end: 8px;
+  }
+  .tool,
+  .stage .views label > span {
+    min-width: 70px;
+    min-height: 50px;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
 }
 .ghost {
   position: fixed;
@@ -320,8 +368,10 @@
   background: var(--sheet);
 }
 .sill .sill-time {
+  width: 74px;
   min-height: 44px;
   padding: 4px;
+  text-align: center;
   border: 1px solid transparent;
   background: transparent;
   font-size: 21px;
@@ -429,10 +479,6 @@
 .frieze-groups button[aria-current] {
   font-weight: 500;
 }
-.frieze-groups .frieze-own {
-  margin-inline-start: auto;
-  font-weight: 500;
-}
 .frieze-row {
   display: flex;
   gap: 30px;
@@ -484,6 +530,11 @@
   flex: none;
   overflow: visible;
 }
+.own-piece path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
 .silhouette .hole {
   fill: #fbf3ec;
   stroke: #1f5b49;
@@ -520,10 +571,24 @@
   height: clamp(170px, 27svh, 270px);
   background: var(--ground);
 }
+/* The button in the corner covers neither the room nor the plan. */
+.second .plan-view {
+  padding: 4px 50px 4px 4px;
+}
+.second .room-view {
+  --free: 6px 40px 6px 8px;
+  padding: var(--free);
+}
+.second .no-picture {
+  inset: 0;
+  overflow-y: auto;
+  padding: 14px 60px 14px 20px;
+  background: transparent;
+}
 .second .swap {
   position: absolute;
   inset-block-end: 8px;
-  inset-inline-end: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
   width: 44px;
@@ -653,11 +718,9 @@
   min-width: 0;
 }
 .kept {
+  display: block;
   color: var(--muted);
   font-size: 16px;
-}
-.kept {
-  display: block;
 }
 .kept:empty {
   display: none;
@@ -799,13 +862,9 @@
   direction: rtl;
   justify-self: end;
 }
+/* On larger screens these stand beside the room, with their names on them. */
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.actions .btn {
-  flex: 1 1 auto;
+  display: none;
 }
 
 /* Paint and material */
@@ -843,16 +902,20 @@
 }
 .swatches > div {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
+}
+.swatches label + label {
+  margin-inline-start: 0;
+}
+.swatches label:nth-child(even) {
+  margin-inline-start: -1.5px;
+}
+.swatches label:nth-child(n + 3) {
+  margin-block-start: -1.5px;
 }
 .swatches label > span {
-  flex-direction: column;
-  justify-content: start;
   width: 100%;
-  padding: 7px 4px 8px;
-  overflow-wrap: anywhere;
-  text-align: center;
-  font-size: 16px;
+  padding: 6px 10px 6px 7px;
 }
 .swatches svg {
   width: 44px;
@@ -873,10 +936,34 @@
 }
 .check input {
   flex: none;
-  width: 22px;
-  height: 22px;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   margin: 0;
-  accent-color: var(--ink);
+  border: 1.5px solid var(--edge);
+  background: var(--sheet);
+  cursor: pointer;
+}
+.check input::before {
+  content: "";
+  width: 13px;
+  height: 7px;
+  border: solid var(--sheet);
+  border-width: 0 0 2.5px 2.5px;
+  transform: translateY(-2px) rotate(-45deg);
+  visibility: hidden;
+}
+.check:hover input {
+  border-color: var(--ink);
+}
+.check input:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.check input:checked::before {
+  visibility: visible;
 }
 .sun-line {
   display: flex;
@@ -1185,6 +1272,41 @@
 .dark .room-cards button:hover .room-thumb {
   background: #2f5145;
 }
+.rooms-said {
+  position: sticky;
+  inset-block-end: -32px;
+}
+.rooms-said p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  margin-block-start: 22px;
+  padding: 4px 8px 4px 18px;
+  background: var(--cut);
+  color: var(--on-cut);
+}
+[dir="rtl"] .rooms-said p {
+  padding: 4px 18px 4px 8px;
+}
+.rooms-said .bad {
+  background: var(--red);
+  color: var(--on-red);
+}
+.rooms-said button {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.rooms-said button:focus-visible {
+  outline-color: currentColor;
+}
 .room-cards li > .icon-button {
   position: absolute;
   inset-block-start: 0;
@@ -1192,10 +1314,54 @@
   background: var(--sheet);
 }
 
-/* Between a phone and a small laptop there is one column: the room on top, one panel below. */
+/* The tab for adding things belongs to screens on which the row of furniture has no place of its own. */
+@media (min-width: 1000px) {
+  .studio[data-tab="add"] .tab-piece {
+    border-block-end-color: var(--ink);
+    font-weight: 500;
+  }
+}
+/* On a low screen the furniture takes one short row, and the height goes to the room. */
+@media (min-width: 1000px) and (max-height: 779px) {
+  .bar {
+    padding-block: 5px;
+  }
+  .second {
+    height: 176px;
+  }
+  .frieze {
+    padding: 4px 0 2px;
+  }
+  .frieze-groups {
+    display: none;
+  }
+  .frieze-row {
+    gap: 22px;
+    padding-block: 2px;
+  }
+  .frieze-row .frieze-stand {
+    height: 54px !important;
+  }
+  .frieze-row :is(.silhouette, .own-piece) {
+    zoom: 0.7;
+  }
+  .frieze-row li button > span:last-child {
+    max-width: none;
+    padding-block-start: 4px;
+    white-space: nowrap;
+  }
+}
+
+/* Tablets: the room takes the whole width, and below it stand the plan and the panel side by side. */
 @media (max-width: 999px) {
   .studio {
-    grid-template: "bar" auto "stage" minmax(0, 1.12fr) "note" auto "sill" auto "panel" minmax(0, 1fr) "tabs" auto / minmax(0, 1fr);
+    grid-template:
+      "bar bar" auto
+      "stage stage" minmax(0, 1.2fr)
+      "sill sill" auto
+      "second panel" minmax(0, 1fr)
+      "note panel" auto
+      "tabs tabs" auto / clamp(230px, 38vw, 340px) minmax(0, 1fr);
     min-height: 600px;
   }
   .phone-only {
@@ -1221,65 +1387,20 @@
     display: contents;
   }
   .second {
-    grid-area: stage;
-    z-index: 2;
-    align-self: start;
-    justify-self: end;
-    width: clamp(112px, 26vw, 210px);
-    height: clamp(80px, 18vw, 146px);
-    margin: 8px;
-    border: 1.5px solid var(--ink);
-  }
-  /* On a small screen the second view is one large button. */
-  .second > :not(.swap) {
-    pointer-events: none;
-  }
-  .second .swap {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    background: transparent;
-  }
-  .second .swap svg {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-end: 0;
-    box-sizing: content-box;
-    padding: 5px;
-    background: var(--ink);
-  }
-  .stage-top {
-    display: contents;
-  }
-  .stage .views {
-    position: absolute;
-    inset-block-start: 8px;
-    inset-inline-start: 8px;
-    /* The second view stands beside it. */
-    max-width: calc(100% - clamp(112px, 26vw, 210px) - 24px);
-  }
-  .stage-tools {
-    position: absolute;
-    z-index: 2;
-    inset-block-end: 6px;
-    inset-inline-start: 6px;
-  }
-  .stage-foot {
-    inset-block-end: 6px;
-    inset-inline: auto 6px;
-  }
-  .steps {
-    inset-block-end: 56px;
-    inset-inline-end: 6px;
-  }
-  .stage-foot p {
-    display: none;
+    grid-area: second;
+    height: auto;
+    min-height: 0;
   }
   .note {
     grid-area: note;
   }
+  .second,
+  .note,
   .note.fine {
-    display: none;
+    border-inline-end: 6px solid var(--cut);
+  }
+  .note.fine {
+    background: var(--ground);
   }
   .sill {
     padding-inline: 4px;
@@ -1323,23 +1444,144 @@
   .tabs .tab-add {
     display: grid;
   }
+  /* Two rows of furniture instead of one long one */
+  .frieze-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    justify-content: start;
+    gap: 10px 0;
+    padding-inline: 10px;
+  }
+  .frieze-row ul {
+    display: contents;
+  }
+  .frieze-row li button {
+    width: 100%;
+  }
+  /* Two layouts take the whole screen, one below the other, until one of them is chosen. */
+  .studio:has(.compare) {
+    grid-template: "bar" auto "stage" minmax(0, 1fr) "sill" auto / minmax(0, 1fr);
+  }
+  .studio:has(.compare) :is(.note, .tabs, .panel, .frieze) {
+    display: none;
+  }
   .compare {
-    grid-template-columns: 1fr 1fr;
+    grid-template: 1fr 1fr / minmax(0, 1fr);
   }
   .half {
-    padding: 8px;
+    padding: 8px 14px 10px;
   }
   .half + .half {
-    border-inline-start-width: 4px;
+    border-inline-start: 0;
+    border-block-start: 6px solid var(--cut);
   }
   .half h2 {
     font-size: 21px;
   }
   .half dl {
+    grid-template-columns: 1fr 1fr;
     font-size: 16px;
   }
+  .half-buttons {
+    margin-block-start: 8px;
+  }
+  .half-buttons .btn {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
 }
+
+/* Phones: one view at a time. Its controls stand in one line above the room and one below it. */
 @media (max-width: 619px) {
+  .studio {
+    grid-template: "bar" auto "stage" minmax(0, 1.3fr) "note" auto "sill" auto "panel" minmax(0, 1fr) "tabs" auto / minmax(0, 1fr);
+  }
+  .second,
+  .note.fine {
+    display: none;
+  }
+  .note {
+    border-inline-end: 0;
+  }
+  .stage > .room-view {
+    --free: 50px 8px 48px;
+  }
+  .stage > .plan-view {
+    padding: 50px 4px 48px;
+  }
+  .stage-look,
+  .stage-tools {
+    inset-block-start: 6px;
+    display: flex;
+    gap: 0;
+  }
+  .stage-look {
+    inset-inline-start: 6px;
+  }
+  .stage-tools {
+    inset-inline-end: 6px;
+  }
+  .stage .views > div,
+  .tools {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .stage .views label > span {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 9px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .stage .views svg {
+    display: none;
+  }
+  .tool {
+    width: 44px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+  }
+  .stage .views label + label,
+  .tool + .tool,
+  .stage-look > .tool {
+    margin-block-start: 0;
+    margin-inline-start: -1.5px;
+  }
+  .stage-tools {
+    position: static;
+    width: auto;
+  }
+  .stage-tools > .tools {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
+  }
+  .stage-tools > .piece-tools {
+    inset-block: auto 4px;
+  }
+  .stage-hint {
+    inset-block-end: 6px;
+    inset-inline: 8px;
+    max-width: none;
+    font-size: 16px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .stage.inside .stage-hint {
+    inset-block-end: 58px;
+    inset-inline: 6px auto;
+  }
+  .steps {
+    inset-block-end: 4px;
+    inset-inline: 6px auto;
+  }
+  .steps .icon-button {
+    width: 42px;
+    height: 42px;
+  }
   .bar .btn > span,
   .tool > span,
   .sill-date {
@@ -1357,39 +1599,12 @@
   .downloads {
     margin-inline-start: 2px;
   }
-  .tool {
-    width: 44px;
-    justify-content: center;
-    padding: 0;
-  }
-  .stage .views label > span {
-    padding-inline: 9px;
-    font-size: 16px;
-  }
-  .stage .views svg {
-    display: none;
-  }
   .sill .sill-time {
-    max-width: 104px;
+    width: 66px;
     font-size: 19px;
   }
   .sill .icon-button {
     width: 40px;
-  }
-  /* Two rows of furniture instead of one long one */
-  .frieze-row {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: auto auto;
-    justify-content: start;
-    gap: 10px 0;
-    padding-inline: 10px;
-  }
-  .frieze-row ul {
-    display: contents;
-  }
-  .frieze-row li button {
-    width: 100%;
   }
   .panel {
     padding-inline: 16px;
@@ -1398,7 +1613,12 @@
     width: 44px;
     height: 44px;
   }
-  .half {
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .actions .btn {
+    flex: 1 1 auto;
   }
 }

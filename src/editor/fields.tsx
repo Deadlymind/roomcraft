@@ -1,6 +1,7 @@
 "use client";
 // The controls of the inspector.
 import { useEffect, useId, useRef, useState } from "react";
+import { digital, readTime } from "@/drawing/units";
 import { t } from "@/i18n";
 import { nameOfColor } from "@/room/colors";
 import { clamp } from "@/room/geometry";
@@ -56,6 +57,40 @@ export function NumberField({ label, value, min, max, step = 1, unit = "cm", qui
         {unit && <i aria-hidden="true">{unit}</i>}
       </span>
     </div>
+  );
+}
+
+/** A time of day, written as people write it. It counts as soon as the field is left or Enter is pressed. */
+export function TimeField({ label, value, onChange, className = "" }: { label: string; value: number; onChange: (minutes: number) => void; className?: string }) {
+  useLocale();
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      dir="ltr"
+      className={className}
+      aria-label={label}
+      title={t("Type a time, or use the up and down arrow keys")}
+      maxLength={9}
+      value={text ?? digital(value)}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setText(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+        if (!way) return;
+        event.preventDefault();
+        setText(null);
+        onChange((value + way * (event.shiftKey ? 60 : 5) + 1440) % 1440);
+      }}
+      onBlur={() => {
+        const time = text === null ? null : readTime(text);
+        if (time !== null) onChange(time);
+        setText(null);
+      }}
+    />
   );
 }
 

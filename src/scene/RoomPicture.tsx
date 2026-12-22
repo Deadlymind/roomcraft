@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
+import type { Free } from "./camera";
 import { type Painter, painter, type Picture } from "./painter";
 import "./scene.css";
 
@@ -81,16 +82,22 @@ function ask(): void {
   if (!frame) frame = requestAnimationFrame(() => void flush());
 }
 
+export type Size = { width: number; height: number; /** Its padding, where the style sheet keeps room for controls that lie over the picture. */ free: Free };
+
 /** The size of an element in CSS pixels, once it is known. */
-export function useSize<T extends HTMLElement>(): [ref: React.RefObject<T | null>, size: { width: number; height: number } | null] {
+export function useSize<T extends HTMLElement>(): [ref: React.RefObject<T | null>, size: Size | null] {
   const ref = useRef<T>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [size, setSize] = useState<Size | null>(null);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
     const watcher = new ResizeObserver(() => {
-      const next = { width: element.clientWidth, height: element.clientHeight };
-      setSize((before) => (next.width < 2 || next.height < 2 || (before?.width === next.width && before.height === next.height) ? before : next));
+      const { clientWidth: width, clientHeight: height } = element;
+      if (width < 2 || height < 2) return;
+      const style = getComputedStyle(element);
+      const [top, right, bottom, left] = [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(Number.parseFloat);
+      const next: Size = { width, height, free: { top, right, bottom, left } };
+      setSize((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
     });
     watcher.observe(element);
     return () => watcher.disconnect();
@@ -98,10 +105,16 @@ export function useSize<T extends HTMLElement>(): [ref: React.RefObject<T | null
   return [ref, size];
 }
 
-export function RoomPicture({ picture, className = "" }: { picture: Picture | null; className?: string }) {
+type Props = { picture: Picture | null; className?: string; /** The browser can't draw in 3D. */ onBroken?: () => void };
+
+export function RoomPicture({ picture, className = "", onBroken }: Props) {
   useLocale();
   const ref = useRef<HTMLCanvasElement>(null);
   const [broken, setBroken] = useState(false);
+  const tell = useRef(onBroken);
+  useEffect(() => {
+    tell.current = onBroken;
+  });
 
   useEffect(() => {
     const canvas = ref.current;
@@ -113,7 +126,10 @@ export function RoomPicture({ picture, className = "" }: { picture: Picture | nu
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const fail = () => setBroken(true);
+    const fail = () => {
+      setBroken(true);
+      tell.current?.();
+    };
     canvas.addEventListener("nopicture", fail);
     return () => {
       canvas.removeEventListener("nopicture", fail);

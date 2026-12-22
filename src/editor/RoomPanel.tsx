@@ -19,7 +19,9 @@ const patternPaths: Record<Pattern, string> = {
 };
 const sideNames: Record<Side, string> = { top: "Upper wall", right: "Right wall", bottom: "Lower wall", left: "Left wall" };
 
-export function RoomPanel({ room, comparing, onCompare }: { room: RoomState; comparing: boolean; onCompare: (on: boolean) => void }) {
+type Props = { room: RoomState; comparing: boolean; onCompare: (on: boolean) => void; /** A door or a window was picked, whose panel is another one. */ onOpening: () => void };
+
+export function RoomPanel({ room, comparing, onCompare, onOpening }: Props) {
   useLocale();
   const { doc, plan, edit } = room;
   const { shell } = doc;
@@ -54,7 +56,14 @@ export function RoomPanel({ room, comparing, onCompare }: { room: RoomState; com
         <ul>
           {shell.openings.map((one) => (
             <li key={one.id}>
-              <button type="button" onClick={() => room.choose({ type: "opening", id: one.id })} data-user-content="">
+              <button
+                type="button"
+                onClick={() => {
+                  room.choose({ type: "opening", id: one.id });
+                  onOpening();
+                }}
+                data-user-content=""
+              >
                 <strong>{t(one.kind)}</strong>
                 <span>{`${t(sideNames[one.side])}, ${cm(one.w, one.h)}`}</span>
               </button>
@@ -68,7 +77,7 @@ export function RoomPanel({ room, comparing, onCompare }: { room: RoomState; com
             value=""
             onChange={(event) => {
               const kind = event.currentTarget.value as OpeningKind;
-              if (kind) room.addHole(kind);
+              if (kind && room.addHole(kind)) onOpening();
             }}
           >
             <option value="">{t("Choose a door or a window")}</option>

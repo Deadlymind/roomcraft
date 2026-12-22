@@ -9,10 +9,12 @@ type Props = {
   quiet?: boolean;
   className?: string;
   sheetClass?: string;
+  /** Opens the sheet to the side where there is room, so that it covers less of what it changes. */
+  beside?: boolean;
   children: (close: () => void) => React.ReactNode;
 };
 
-export function Drop({ name, icon, quiet = false, className = "btn", sheetClass = "", children }: Props) {
+export function Drop({ name, icon, quiet = false, className = "btn", sheetClass = "", beside = false, children }: Props) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -24,11 +26,18 @@ export function Drop({ name, icon, quiet = false, className = "btn", sheetClass 
     if (!box || !element) return;
     const { offsetWidth: width, offsetHeight: height } = element;
     const [wide, tall] = [document.documentElement.clientWidth, window.innerHeight];
-    const below = box.bottom + 8 + height <= tall;
-    element.style.top = `${Math.max(8, below ? box.bottom + 8 : box.top - 8 - height)}px`;
+    const put = (left: number, top: number) => {
+      element.style.left = `${Math.min(Math.max(8, left), wide - width - 8)}px`;
+      element.style.top = `${Math.min(Math.max(8, top), Math.max(8, tall - height - 8))}px`;
+    };
+    const far = box.left + box.width / 2 > wide / 2;
+    const aside = far ? box.left - 8 - width : box.right + 8;
+    if (beside && aside >= 8 && aside + width <= wide - 8) {
+      put(aside, box.top);
+      return;
+    }
     // Aligned with the side of the button that is nearer to the edge.
-    const wanted = box.left + box.width / 2 > wide / 2 ? box.right - width : box.left;
-    element.style.left = `${Math.min(Math.max(8, wanted), wide - width - 8)}px`;
+    put(far ? box.right - width : box.left, box.bottom + 8 + height <= tall ? box.bottom + 8 : box.top - 8 - height);
   };
 
   return (

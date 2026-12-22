@@ -1,7 +1,7 @@
 "use client";
 // The room in 3D with everything one can take hold of, from outside or standing in it.
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Hold } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
 import { cm, whole } from "@/drawing/units";
@@ -10,7 +10,7 @@ import { clamp, type Point } from "@/room/geometry";
 import type { Item, Plan } from "@/room/plan";
 import type { Sun } from "@/room/sun";
 import type { Passage } from "@/room/walk";
-import { type Camera, insideCamera, onLevel, orbitCamera, project } from "@/scene/camera";
+import { type Camera, type Free, insideCamera, onLevel, orbitCamera, project } from "@/scene/camera";
 import { Handles } from "@/scene/Handles";
 import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
@@ -21,8 +21,8 @@ import { type LookState, orbitBy, zooms } from "./useLook";
 import type { RoomState } from "./useRoom";
 
 /** The camera of a view, for the picture on the screen and for the one that is saved. */
-export function cameraOf(plan: Plan, look: Pick<LookState, "solid" | "orbit" | "stand">, width: number, height: number): Camera {
-  return look.solid === "inside" && look.stand ? insideCamera(plan, look.stand, width, height) : orbitCamera(plan, look.orbit, width, height);
+export function cameraOf(plan: Plan, look: Pick<LookState, "solid" | "orbit" | "stand">, width: number, height: number, free?: Free): Camera {
+  return look.solid === "inside" && look.stand ? insideCamera(plan, look.stand, width, height) : orbitCamera(plan, look.orbit, width, height, free ? 0.01 : undefined, free);
 }
 
 /** Turns a point of the window into a point on the floor, for pieces that are carried in. */
@@ -44,16 +44,18 @@ export function FloorWays({ ways, camera }: { ways: readonly Passage[]; camera: 
   });
 }
 
-type Props = { plan: Plan; sun: Sun; look: LookState; room: Pick<RoomState, "choice" | "tape">; hold: Hold; ways: readonly Passage[]; showWays: boolean; locate?: Locate; label: string };
+type Props = { plan: Plan; sun: Sun; look: LookState; room: Pick<RoomState, "choice" | "tape">; hold: Hold; ways: readonly Passage[]; showWays: boolean; locate?: Locate; label: string; /** The browser can't draw in 3D. */ onBroken?: () => void };
 
-export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, label }: Props) {
+export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, label, onBroken }: Props) {
   useLocale();
   const [frame, size] = useSize<HTMLDivElement>();
+  const [broken, setBroken] = useState(false);
   const dark = useTheme().resolvedTheme === "dark";
   const { solid, orbit, stand, setOrbit, turnHead, stride } = look;
-  const camera = useMemo(() => size && cameraOf(plan, { solid, orbit, stand }, size.width, size.height), [plan, solid, orbit, stand, size]);
+  const camera = useMemo(() => size && cameraOf(plan, { solid, orbit, stand }, size.width, size.height, size.free), [plan, solid, orbit, stand, size]);
   const narrow = useMemo(() => ways.filter((one) => one.narrow), [ways]);
-  const picture = useMemo<Picture | null>(() => camera && { plan, camera, sun, marks: narrow.map((one) => one.area), colors: colorsFor(dark) }, [plan, camera, sun, narrow, dark]);
+  const chosen = room.choice?.type === "item" ? room.choice.id : undefined;
+  const picture = useMemo<Picture | null>(() => camera && { plan, camera, sun, marks: narrow.map((one) => one.area), colors: colorsFor(dark), chosen }, [plan, camera, sun, narrow, dark, chosen]);
 
   useEffect(() => {
     if (!locate) return;
@@ -86,9 +88,15 @@ export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, 
 
   return (
     <div className="room-view" ref={frame}>
-      {solid === "room" && <Massing plan={plan} />}
-      <RoomPicture picture={picture} />
-      {camera && (
+      {solid === "room" && !broken && <Massing plan={plan} />}
+      <RoomPicture
+        picture={picture}
+        onBroken={() => {
+          setBroken(true);
+          onBroken?.();
+        }}
+      />
+      {camera && !broken && (
         <Handles
           plan={plan}
           camera={camera}
@@ -117,7 +125,7 @@ export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, 
           onFloor={solid === "inside" ? look.goTo : undefined}
         />
       )}
-      {camera && <FloorWays ways={showWays ? ways : narrow} camera={camera} />}
+      {camera && !broken && <FloorWays ways={showWays ? ways : narrow} camera={camera} />}
     </div>
   );
 }

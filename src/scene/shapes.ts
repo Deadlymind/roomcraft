@@ -3,7 +3,7 @@
 import { cross, dot, sub, unit, type Vec } from "./mat";
 
 /** Which colour a part takes. "main" is the colour the visitor chose for the piece. */
-export type Tone = "main" | "pale" | "deep" | "wood" | "dark" | "metal" | "white" | "accent" | "leaf" | "stem" | "clay" | "glow" | "glass" | "screen" | "water" | "paper";
+export type Tone = "main" | "pale" | "deep" | "wood" | "dark" | "metal" | "white" | "accent" | "leaf" | "stem" | "clay" | "glow" | "glass" | "screen" | "water" | "paper" | "cut";
 
 export type Part =
   | {
@@ -53,6 +53,7 @@ const fixed: Partial<Record<Tone, Rgb>> = {
   screen: rgb("#20372f"),
   water: rgb("#b9d3cb"),
   paper: rgb("#efe3d3"),
+  cut: rgb("#14392f"),
 };
 /** The colour of a tone on a piece of the given colour. */
 export function toneOf(tone: Tone, main: Rgb): Rgb {
@@ -61,7 +62,8 @@ export function toneOf(tone: Tone, main: Rgb): Rgb {
   if (tone === "deep") return mix(main, [12, 30, 24], 0.22);
   return fixed[tone] ?? main;
 }
-const surfaceOf = (tone: Tone): Surface => (tone === "glow" ? surface.glow : tone === "glass" ? surface.glass : tone === "leaf" ? surface.leaf : tone === "water" ? surface.water : surface.plain);
+const surfaces: Partial<Record<Tone, Surface>> = { glow: surface.glow, glass: surface.glass, leaf: surface.leaf, water: surface.water, cut: surface.cut };
+const surfaceOf = (tone: Tone): Surface => surfaces[tone] ?? surface.plain;
 
 export type Paint = {
   color: Rgb;

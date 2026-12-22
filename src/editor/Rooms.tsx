@@ -2,10 +2,10 @@
 // Other rooms: the ones to start from, the ones on this device, and files.
 import { FolderOpen, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { sizes } from "@/drawing/units";
+import { dayAndTime, sizes } from "@/drawing/units";
 import { plural, t } from "@/i18n";
-import { toast } from "@/kit";
 import type { Saved } from "@/room/doc";
 import { type Doc, planOf } from "@/room/plan";
 import { sample, type SampleName, sampleNames } from "@/room/samples";
@@ -15,21 +15,40 @@ import { discard, type Kept, shelf, shelve } from "./shelf";
 /** A plan small enough for a card. */
 function Thumbnail({ doc }: { doc: Doc }) {
   const plan = useMemo(() => planOf(doc), [doc]);
-  const scale = Math.min(196 / (plan.w + 28), 132 / (plan.d + 28));
   return (
     <span className="room-thumb">
-      <PlanDrawing plan={plan} scale={scale} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
+      <PlanDrawing plan={plan} scale={scaleFor(plan, 196, 132, "none")} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
     </span>
   );
 }
 
 const about = (doc: Doc): string => `${t("{size} cm", { size: sizes(doc.shell.w, doc.shell.d) })}, ${plural(doc.layouts[doc.active].length, "{count} piece", "{count} pieces")}`;
 
-type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; current: Saved };
+/** A room on this device, with a button to take it away. */
+function KeptRoom({ one: { at, saved }, onOpen, onRemove }: { one: Kept; onOpen: (saved: Saved) => void; onRemove: () => void }) {
+  useLocale();
+  const name = saved.doc.title || t("Room without a name");
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(saved)}>
+        <Thumbnail doc={saved.doc} />
+        <strong data-user-content="">{name}</strong>
+        <span data-user-content="">{t("Last changed {when}", { when: dayAndTime(at) })}</span>
+      </button>
+      <button type="button" className="icon-button" aria-label={t("Remove {name} from this device", { name })} title={t("Remove")} onClick={onRemove}>
+        <Trash2 size={19} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
 
-function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "open">) {
-  const locale = useLocale();
+type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; /** Why the last file could not be opened. */ problem: { text: string } | null; current: Saved };
+
+function Contents({ onClose, onStart, onOpen, onFile, problem, current }: Omit<Props, "open">) {
+  useLocale();
   const [kept, setKept] = useState<Kept[] | null>(null);
+  /** What just happened. It stands in the dialog, because nothing outside of it can be clicked meanwhile. */
+  const [said, setSaid] = useState<{ text: string; bad?: boolean; undo?: () => void } | null>(null);
   const load = () =>
     shelf()
       .then(setKept)
@@ -38,17 +57,29 @@ function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "op
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    if (problem) setSaid({ ...problem, bad: true });
+  }, [problem]);
   const samples = useMemo(() => sampleNames.map((name) => ({ name, doc: sample(name) })), []);
-  const when = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
   const keep = async () => {
     try {
       await shelve(current);
       await load();
-      toast.success(t("Kept a copy on this device"));
+      setSaid({ text: t("Kept a copy on this device") });
     } catch {
-      toast.error(t("This browser doesn’t allow storing anything here. Download the room file instead."));
+      setSaid({ text: t("This browser doesn’t allow storing anything here. Download the room file instead."), bad: true });
     }
+  };
+  const remove = async ({ id, at, saved }: Kept) => {
+    await discard(id);
+    await load();
+    const back = async () => {
+      setSaid(null);
+      await shelve(saved, at);
+      await load();
+    };
+    setSaid({ text: t("Removed {name}", { name: saved.doc.title || t("Room without a name") }), undo: () => void back() });
   };
 
   return (
@@ -87,31 +118,24 @@ function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "op
         {kept && !kept.length && <p>No other rooms yet. When you open another room, the one you were working on is kept here.</p>}
         {kept && kept.length > 0 && (
           <ul className="room-cards">
-            {kept.map(({ id, at, saved }) => (
-              <li key={id}>
-                <button type="button" onClick={() => onOpen(saved)}>
-                  <Thumbnail doc={saved.doc} />
-                  <strong data-user-content="">{saved.doc.title || t("Room without a name")}</strong>
-                  <span data-user-content="">{t("Last changed {when}", { when: when.format(at) })}</span>
-                </button>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t("Remove {name} from this device", { name: saved.doc.title || t("Room without a name") })}
-                  title={t("Remove")}
-                  onClick={() => {
-                    void discard(id)
-                      .then(load)
-                      .then(() => toast(t("Removed {name}", { name: saved.doc.title || t("Room without a name") }), { action: { label: t("Undo"), onClick: () => void shelve(saved).then(load) } }));
-                  }}
-                >
-                  <Trash2 size={19} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </li>
+            {kept.map((one) => (
+              <KeptRoom key={one.id} one={one} onOpen={onOpen} onRemove={() => void remove(one)} />
             ))}
           </ul>
         )}
       </section>
+      <div className="rooms-said" role="status">
+        {said && (
+          <p className={said.bad ? "bad" : ""} data-user-content="">
+            <span>{said.text}</span>
+            {said.undo && (
+              <button type="button" onClick={said.undo}>
+                {t("Undo")}
+              </button>
+            )}
+          </p>
+        )}
+      </div>
     </>
   );
 }

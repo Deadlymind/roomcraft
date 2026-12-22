@@ -21,11 +21,14 @@ uniform mat4 uMatrix;
 uniform vec4 uPlace;
 uniform vec2 uHalf;
 uniform vec4 uCuts;
+/** Where walls sink, what stood higher is cut: 1 for a corner that was moved down, 0 for all others. */
+float lowered = 0.0;
 vec3 placed() {
   vec2 q = aPos.xy - uHalf;
   vec3 p = vec3(uPlace.xy + vec2(q.x * uPlace.z - q.y * uPlace.w, q.x * uPlace.w + q.y * uPlace.z), aPos.z);
   if (aWall > 0.5) {
     float cut = aWall < 1.5 ? uCuts.x : aWall < 2.5 ? uCuts.y : aWall < 3.5 ? uCuts.z : uCuts.w;
+    lowered = step(cut + 0.01, p.z);
     p.z = aBase >= cut ? 1e9 : min(p.z, cut);
   }
   return p;
@@ -37,10 +40,12 @@ ${place}
 out vec3 vPos;
 out vec3 vNormal;
 out vec3 vColor;
+out float vLowered;
 flat out float vKind;
 void main() {
   vec3 p = placed();
   vPos = p;
+  vLowered = lowered;
   vNormal = vec3(aNormal.x * uPlace.z - aNormal.y * uPlace.w, aNormal.x * uPlace.w + aNormal.y * uPlace.z, aNormal.z);
   vColor = pow(aColor, vec3(2.2));
   vKind = aKind;
@@ -111,9 +116,13 @@ precision highp sampler2DShadow;
 in vec3 vPos;
 in vec3 vNormal;
 in vec3 vColor;
+in float vLowered;
 flat in float vKind;
 out vec4 color;
 
+uniform vec3 uCut;
+/** 1 for what is solid, less for what one looks through. */
+uniform float uSolid;
 uniform vec3 uEye;
 uniform vec3 uRoom;
 uniform float uCeiling;
@@ -270,8 +279,9 @@ void main() {
   // Centimetres in one pixel, so that thin lines fade out instead of flickering.
   float fine = fwidth(p.x) + fwidth(p.y);
 
-  if (kind == 4) {
-    col = c * (n.z > 0.5 ? 1.0 : 0.8);
+  if (kind == 4 || (vLowered > 0.99 && n.z > 0.5)) {
+    // Walls are cut, and so is a door or a frame that sank with its wall.
+    col = uCut * (n.z > 0.5 ? 1.0 : 0.8);
   } else if (kind == 3) {
     col = mix(uSkyLow, uSkyTop, clamp(p.z / uRoom.z, 0.0, 1.0));
   } else if (kind == 5) {
@@ -366,5 +376,6 @@ void main() {
   vec3 soft = 0.72 + 0.28 * (1.0 - exp(-(col - 0.72) / 0.28));
   col = mix(col, soft, step(0.72, col));
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  alpha *= uSolid;
   color = vec4(col * alpha, alpha);
 }`;

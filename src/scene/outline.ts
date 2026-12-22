@@ -5,6 +5,7 @@ import { onWall, wallLine } from "@/room/openings";
 import { type Item, type Opening, type Plan, rectOf, type Shell, type Side, sides } from "@/room/plan";
 import { type Camera, project } from "./camera";
 import { invert, sub, transform, type Vec } from "./mat";
+import { solidity } from "./veil";
 
 /** The heights between which a piece hangs or stands. */
 function reach(item: Item, room: number): [number, number] {
@@ -59,14 +60,16 @@ function touch(camera: Camera, way: Vec, item: Item, room: number): { far: numbe
   return { far: near, at: [camera.eye[0] + way[0] * near, camera.eye[1] + way[1] * near, camera.eye[2] + way[2] * near] };
 }
 
-/** The piece under a point of the canvas and the spot where it is touched. What lies on the floor comes last. */
-export function pick(plan: Plan, camera: Camera, x: number, y: number): { item: Item; at: Vec; far: number } | null {
+/** The piece under a point of the canvas and the spot where it is touched. What one looks through comes after what is solid, and what lies on the floor comes last. */
+export function pick(plan: Plan, camera: Camera, x: number, y: number, chosen?: number): { item: Item; at: Vec; far: number } | null {
   let best: { item: Item; at: Vec; far: number } | null = null;
   const way = sight(camera, x, y);
   for (const item of plan.items) {
     const hit = touch(camera, way, item, plan.h);
     if (!hit) continue;
-    const rank = hit.far + (roleOf(item.kind) === "flat" && item.kind !== "Hanging lamp" ? 1e6 : 0);
+    const flat = roleOf(item.kind) === "flat" && item.kind !== "Hanging lamp";
+    const clear = item.id !== chosen && solidity(item, plan, camera) < 0.6;
+    const rank = hit.far + (flat ? 1e6 : clear ? 1e5 : 0);
     if (!best || rank < best.far) best = { item, at: hit.at, far: rank };
   }
   return best;

@@ -10,6 +10,7 @@ import { lookAt, type Mat4, multiply, orthographic, type Vec } from "./mat";
 import { cavityFragment, depthFragment, depthVertex, mainFragment, mainVertex, screenVertex } from "./shaders";
 import { build, type Mesh, type Rgb, rgb, stride } from "./shapes";
 import { buildCeiling, buildMarks, buildShell, type ShellColors } from "./shell";
+import { edgesOf, solidity } from "./veil";
 
 export type Picture = {
   plan: Plan;
@@ -20,6 +21,8 @@ export type Picture = {
   /** Stretches of floor to hatch in red. */
   marks?: readonly (readonly Point[])[];
   colors?: ShellColors;
+  /** The piece that somebody works on is solid wherever it stands. */
+  chosen?: number;
 };
 
 export const shellColors: ShellColors = { cut: rgb("#14392f"), frame: rgb("#1f5b49"), trim: rgb("#fbf3ec") };
@@ -264,7 +267,7 @@ export class Painter {
   /** Paints into the lower left corner of the shared canvas. */
   private render(picture: Picture, width: number, height: number): void {
     const { gl, main } = this;
-    const { plan, camera, sun, lamps = true, marks = [], colors = shellColors } = picture;
+    const { plan, camera, sun, lamps = true, marks = [], colors = shellColors, chosen } = picture;
     // The canvas only grows, because every new size costs a new buffer.
     if (this.canvas.width < width || this.canvas.height < height) {
       this.canvas.width = Math.max(this.canvas.width, width);
@@ -310,6 +313,8 @@ export class Painter {
     gl.uniform3f(at("uSkyLow"), ...light.skyLow);
     gl.uniform3f(at("uSkyTop"), ...light.skyTop);
     gl.uniform1f(at("uGlow"), light.lamps);
+    gl.uniform3f(at("uCut"), ...(colors.cut.map((one) => (one / 255) ** 2.2) as unknown as Vec));
+    gl.uniform1f(at("uSolid"), 1);
     gl.uniform3f(at("uMap"), plan.w / 2 - span / 2, plan.d / 2 - span / 2, 1 / span);
     gl.uniformMatrix4fv(at("uSunMatrix"), false, this.sunMatrix);
     gl.uniform1i(at("uWindows"), packed.windows);
@@ -335,15 +340,37 @@ export class Painter {
         main,
         this.load(`ceiling ${plan.w} ${plan.d} ${plan.h} ${plan.wall}`, () => buildCeiling(plan)),
       );
-    // Glass goes last, so that it shows what is behind it.
-    const clear = (item: Item) => item.kind === "Shower";
-    for (const item of plan.items) if (!clear(item)) this.draw(main, this.mesh(item, plan.h), item);
+    // What one looks through goes last, so that it shows what is behind it: glass, and tall furniture in front of the room.
+    const parts = plan.items.map((item) => ({ item, solid: item.id === chosen ? 1 : solidity(item, plan, camera) }));
+    const glass = ({ item }: (typeof parts)[number]) => item.kind === "Shower";
+    for (const one of parts) if (one.solid === 1 && !glass(one)) this.draw(main, this.mesh(one.item, plan.h), one.item);
     if (marks.length)
       this.draw(
         main,
         this.load(`marks ${JSON.stringify(marks)}`, () => buildMarks(marks, markColor)),
       );
-    for (const item of plan.items) if (clear(item)) this.draw(main, this.mesh(item, plan.h), item);
+    for (const one of parts) if (glass(one)) this.draw(main, this.mesh(one.item, plan.h), one.item);
+    const away = ({ x, y }: Item) => Math.hypot(x - camera.eye[0], y - camera.eye[1]);
+    for (const { item, solid } of parts.filter((one) => one.solid < 1).sort((a, b) => away(b.item) - away(a.item))) {
+      gl.uniform1f(at("uSolid"), (1 - solid) * 0.55);
+      gl.depthMask(false);
+      this.draw(
+        main,
+        this.load(`edges ${item.w} ${item.d} ${item.h} ${colors.cut}`, () => edgesOf(item, colors.cut)),
+        item,
+      );
+      gl.depthMask(true);
+      const mesh = this.mesh(item, plan.h);
+      // Its depth comes first, so that only its front is seen and not what is inside.
+      gl.colorMask(false, false, false, false);
+      this.draw(main, mesh, item);
+      gl.colorMask(true, true, true, true);
+      gl.depthFunc(gl.LEQUAL);
+      gl.uniform1f(at("uSolid"), solid);
+      this.draw(main, mesh, item);
+      gl.depthFunc(gl.LESS);
+      gl.uniform1f(at("uSolid"), 1);
+    }
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);

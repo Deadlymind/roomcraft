@@ -8,15 +8,17 @@ import { partsOf } from "./furniture";
 import { cross, dot, invert, multiply, sub, transform, type Vec } from "./mat";
 import { outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
 import { build, type Mesh, rgb, stride } from "./shapes";
-import { buildShell } from "./shell";
+import { buildCeiling, buildShell } from "./shell";
+import { edgesOf, solidity } from "./veil";
 import { ahead, enter, look, step } from "./walker";
 
 const lounge = planOf(sample("Lounge"));
 const [width, height] = [1000, 560];
+const start = startOrbit(lounge);
 
 describe("cameras", () => {
   const cameras = {
-    orbit: orbitCamera(lounge, startOrbit, width, height),
+    orbit: orbitCamera(lounge, start, width, height),
     above: orbitCamera(lounge, { yaw: 0, pitch: 89, zoom: 1 }, width, height),
     inside: insideCamera(lounge, { x: 300, y: 400, turn: 20, tilt: -10 }, width, height),
     section: sectionCamera(lounge, { width, height, scale: 0.9, base: 380, eye: 150, away: 420 }),
@@ -51,6 +53,34 @@ describe("cameras", () => {
       }
   });
 
+  it("keep the room out of the space that controls need", () => {
+    const free = { top: 60, right: 20, bottom: 50, left: 180 };
+    for (const [yaw, pitch] of [[-25, 30], [25, 30], [140, 55]]) {
+      const camera = orbitCamera(lounge, { yaw, pitch, zoom: 1 }, width, height, 0, free);
+      const seen = [];
+      for (const x of [-14, lounge.w + 14]) for (const y of [-14, lounge.d + 14]) seen.push(project(camera, [x, y, -18]));
+      for (const [x, y] of seen) {
+        expect(x).toBeGreaterThan(free.left - 1);
+        expect(x).toBeLessThan(width - free.right + 1);
+        expect(y).toBeGreaterThan(free.top - 1);
+        expect(y).toBeLessThan(height - free.bottom + 1);
+      }
+      // Pixels stay square, and a point on the screen still leads back to the floor.
+      const [px, py] = project(camera, [360, 220, 0]);
+      const back = onLevel(camera, px, py);
+      expect(back?.[0]).toBeCloseTo(360, 0);
+      expect(back?.[1]).toBeCloseTo(220, 0);
+    }
+  });
+
+  it("begin on the side from where one sees the windows and the tall furniture", () => {
+    expect(startOrbit(lounge).yaw).toBeLessThan(0);
+    const mirrored: Plan = { ...lounge, openings: lounge.openings.map((one) => (one.side === "right" ? { ...one, side: "left" } : one)) };
+    expect(startOrbit(mirrored).yaw).toBeGreaterThan(0);
+    // The study has its shelf on the left and no glass on either side.
+    expect(startOrbit(planOf(sample("Office"))).yaw).toBeGreaterThan(0);
+  });
+
   it("let the walls in front sink, and none of them from inside", () => {
     const front = orbitCamera(lounge, { yaw: 0, pitch: 30, zoom: 1 }, width, height);
     expect(front.cuts[sides.indexOf("top")]).toBeCloseTo(lounge.h);
@@ -67,13 +97,25 @@ describe("cameras", () => {
 });
 
 describe("taking hold of things in the picture", () => {
-  const camera = orbitCamera(lounge, startOrbit, width, height);
+  const camera = orbitCamera(lounge, start, width, height);
+  const shelf = lounge.items.find((one) => one.kind === "Shelf");
   it("finds a piece at its own spot", () => {
-    for (const item of lounge.items.filter((one) => one.kind !== "Rug")) {
+    for (const item of lounge.items.filter((one) => one.kind !== "Rug" && one !== shelf)) {
       const r = rectOf(item);
       const [x, y] = project(camera, [r.x + r.w / 2, r.y + r.d / 2, item.h]);
       expect(pick(lounge, camera, x, y)?.item.id, item.kind).toBe(item.id);
     }
+  });
+
+  it("reaches through a tall piece that stands in front of the room", () => {
+    if (!shelf) throw new Error("The lounge has a shelf");
+    const r = rectOf(shelf);
+    const [x, y] = project(camera, [r.x + r.w / 2, r.y + r.d / 2, shelf.h]);
+    expect(pick(lounge, camera, x, y)?.item.kind).toBe("Sofa");
+    // It is there where nothing else is, and everywhere once it is selected.
+    const [lowX, lowY] = project(camera, [r.x + r.w, r.y + r.d / 2, 20]);
+    expect(pick(lounge, camera, lowX, lowY)?.item.id).toBe(shelf.id);
+    expect(pick(lounge, camera, x, y, shelf.id)?.item.id).toBe(shelf.id);
   });
 
   it("takes what is in front, and a rug last of all", () => {
@@ -101,6 +143,50 @@ describe("taking hold of things in the picture", () => {
   it("has no outline for what is behind the viewer", () => {
     const inside = insideCamera(lounge, { x: 360, y: 20, turn: 0, tilt: 0 }, width, height);
     expect(outlineOf(lounge.items[2], inside, lounge.h)).toEqual([]);
+  });
+});
+
+describe("tall furniture in front of the room", () => {
+  const empty = planOf(sample("Empty"));
+  const at = (x: number, y: number, kind: "Wardrobe" | "Sofa" | "Plant" = "Wardrobe") => piece(kind, 1, x, y);
+  const solid = (item: ReturnType<typeof at>, yaw: number) => solidity(item, empty, orbitCamera(empty, { yaw, pitch: 30, zoom: 1 }, width, height));
+
+  it("fades beside a wall that sank, and nowhere else", () => {
+    expect(solid(at(100, empty.d - 60), 0)).toBeLessThan(0.3);
+    expect(solid(at(100, 0), 0)).toBe(1);
+    expect(solid(at(100, 150), 0)).toBe(1);
+    // From the other side it is the other way round.
+    expect(solid(at(100, 0), 180)).toBeLessThan(0.3);
+  });
+
+  it("stays when it is low or thin, in a corner with a wall that stands, and for people inside", () => {
+    expect(solid(at(100, empty.d - 92, "Sofa"), 0)).toBe(1);
+    expect(solid(at(100, empty.d - 55, "Plant"), 0)).toBe(1);
+    expect(solid(at(0, empty.d - 60), 25)).toBe(1);
+    expect(solidity(at(100, empty.d - 60), empty, insideCamera(empty, { x: 200, y: 100, turn: 180, tilt: 0 }, width, height))).toBe(1);
+  });
+
+  it("keeps its twelve edges inside its own size", () => {
+    const mesh = edgesOf({ w: 150, d: 60, h: 210 }, [20, 57, 47]);
+    expect(mesh.index.length).toBe(12 * 6 * 2 * 3);
+    for (let i = 0; i < mesh.corners; i += 1) {
+      const [x, y, z] = corner(mesh, i).at;
+      expect(x >= 0 && x <= 150 && y >= 0 && y <= 60 && z >= 0 && z <= 210).toBe(true);
+    }
+  });
+});
+
+describe("the walls", () => {
+  it("reach into each other, so that no light shows between them", () => {
+    const mesh = buildShell(lounge, { cut: rgb("#14392f"), frame: rgb("#1f5b49"), trim: rgb("#fbf3ec") });
+    const points = Array.from({ length: mesh.corners }, (_, i) => corner(mesh, i));
+    // The inner face of the upper wall goes on behind the left and the right one, and a little below the floor.
+    const upper = points.filter(({ at: [, y], normal }) => Math.abs(y) < 1e-6 && normal[1] > 100);
+    expect(Math.min(...upper.map(({ at }) => at[0]))).toBeLessThan(0);
+    expect(Math.max(...upper.map(({ at }) => at[0]))).toBeGreaterThan(lounge.w);
+    expect(Math.min(...upper.map(({ at }) => at[2]))).toBeLessThan(0);
+    const above = buildCeiling(lounge);
+    expect(Math.max(...Array.from({ length: above.corners }, (_, i) => corner(above, i).at[2]))).toBeLessThan(lounge.h);
   });
 });
 
