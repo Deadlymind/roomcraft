@@ -213,6 +213,17 @@ test.describe("in the editor", () => {
     await expect(width).toHaveValue("440");
   });
 
+  test("a number that was just typed counts, even when the next press picks another piece", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await page.getByRole("button", { name: "Show the plan large" }).click();
+    await number(page, "Height").fill("999");
+    await onPlan(page, 2).click();
+    await expect(panel(page).getByRole("heading", { name: "Sofa" })).toBeVisible();
+    await onPlan(page, 4).focus();
+    await expect(number(page, "Height")).toHaveValue("280");
+  });
+
   test("furniture comes from the row below, with a click or by carrying it in", async ({ page }) => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page);
@@ -395,6 +406,11 @@ test.describe("in the editor", () => {
     const stopped = await time.inputValue();
     await page.waitForTimeout(300);
     await expect(time).toHaveValue(stopped);
+    // Whoever moves the sun by hand takes over from the clock.
+    await page.getByRole("button", { name: "Play the day" }).click();
+    await page.locator(".sill").getByRole("slider", { name: "Time of day" }).fill("600");
+    await expect(page.getByRole("button", { name: "Play the day" })).toBeVisible();
+    await expect(time).toHaveValue("10:00");
     // A time can be typed the way people write it. What is no time changes nothing.
     await time.fill("6.45 pm");
     await time.press("Enter");
@@ -852,6 +868,16 @@ for (const [name, width, height] of [
       expect(await overflow(page), address).toEqual([]);
       await snap(page, `app-${name}${address === "/" ? "-home" : "-editor"}`);
     }
+    // Nothing in the panel is wider than the panel, whatever it shows.
+    const beyond = () => page.locator("#panel").evaluate((one) => one.scrollWidth - one.clientWidth);
+    for (const tab of await page.getByRole("tab").all()) {
+      await tab.click();
+      expect(await beyond(), (await tab.textContent()) ?? "").toBeLessThan(2);
+    }
+    await openTab(page, "Piece");
+    await page.locator('.stage [data-piece="opening 3"]').focus();
+    await expect(panel(page).getByRole("combobox", { name: "Wall" })).toBeVisible();
+    expect(await beyond(), "a door").toBeLessThan(2);
   });
 
 test("two layouts stay large on a small laptop", async ({ page }) => {

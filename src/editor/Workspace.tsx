@@ -48,6 +48,12 @@ const keepKeys = (event: React.KeyboardEvent) => {
   if (!/^(range|radio|checkbox|color)$/.test(target.type) || /^(Arrow|Home|End|Page| )/.test(key)) event.stopPropagation();
 };
 
+/** What is being typed counts before the next press picks something else, because its field may be gone by then. */
+const finishTyping = ({ target }: React.PointerEvent) => {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && field !== target) field.blur();
+};
+
 export function Workspace() {
   useLocale();
   const room = useRoom();
@@ -68,6 +74,11 @@ export function Workspace() {
   const [laterItem, laterSky] = [useDeferredValue(item), useDeferredValue(doc.sky)];
   const spans = useMemo(() => (laterItem && sunny(laterItem.kind) ? sunOn(settled, laterSky, laterItem) : []), [settled, laterSky, laterItem]);
   const [playing, setPlaying] = useDayPlayer(doc.sky, time, setTime);
+  /** Whoever moves the sun by hand takes over from the clock. */
+  const moveSun = (next: number) => {
+    setPlaying(false);
+    setTime(next);
+  };
 
   // Another room was opened: look at it from its best side, or walk in.
   const { show, reset } = look;
@@ -190,8 +201,8 @@ export function Workspace() {
   // The Tab key goes through the large view only.
   const second = { ...room.hold, key: undefined };
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: it only keeps keys from travelling on
-    <div className="studio" data-tab={tab} onKeyDown={keepKeys}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only keeps keys from travelling on and ends the typing
+    <div className="studio" data-tab={tab} onKeyDown={keepKeys} onPointerDownCapture={finishTyping}>
       {intake.field}
       <Toolbar room={room} files={files} comparing={both} onCompare={setComparing} onRooms={() => setRooms(true)} />
       {both ? (
@@ -214,7 +225,7 @@ export function Workspace() {
       ) : (
         <Stage room={room} look={look} sun={sun} patches={patches} ways={found.passages} showWays={showWays} onWays={setShowWays} onMeasure={measureTape} locate={locate} onBroken={fallBack} />
       )}
-      <Sill sky={doc.sky} time={time} onTime={setTime} sunny={spans} onDay={() => setTab("sun")} playing={playing} onPlay={setPlaying} />
+      <Sill sky={doc.sky} time={time} onTime={moveSun} sunny={spans} onDay={() => setTab("sun")} playing={playing} onPlay={setPlaying} />
       <Frieze onAdd={(kind) => room.add(kind)} onOpening={(kind) => room.addHole(kind)} onOwn={own} onOwned={name} carry={room.bring} locate={locate} />
       <aside className="side" aria-label={t("Measures and settings")}>
         {!both && (
@@ -248,7 +259,7 @@ export function Workspace() {
           {tab === "room" ? (
             <RoomPanel room={room} comparing={both} onCompare={setComparing} onOpening={() => setTab("piece")} />
           ) : tab === "sun" ? (
-            <SunPanel room={room} sun={sun} />
+            <SunPanel room={room} sun={sun} onTime={moveSun} />
           ) : tab === "list" ? (
             <ListPanel room={room} onDownload={files.list} />
           ) : (

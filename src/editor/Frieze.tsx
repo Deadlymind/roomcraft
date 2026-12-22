@@ -101,6 +101,8 @@ export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Prop
       window.removeEventListener("pointercancel", end);
       setGhost(null);
       if (!dragged.current) return;
+      // No click follows when the browser takes the finger over for scrolling.
+      if (next.type === "pointercancel") dragged.current = false;
       if (next.type === "pointerup" && locate.current?.(next.clientX, next.clientY)) {
         carry.drop();
         if (kind === "Box") onOwned();

@@ -371,9 +371,11 @@
 }
 .half-buttons {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   margin-block-start: 12px;
+}
+.half-buttons .btn {
+  text-wrap: balance;
 }
 
 /* The sill: a white board with a green front edge, and the sun on it */
@@ -837,7 +839,7 @@
 /* Where a piece stands: the piece in the middle, a measure on each side */
 .position {
   display: grid;
-  grid-template: ". top ." auto "left piece right" auto ". bottom ." auto / 88px 1fr 88px;
+  grid-template: ". top ." auto "left piece right" auto ". bottom ." auto / 88px minmax(0, 1fr) 88px;
   align-items: center;
   justify-items: center;
   gap: 12px 14px;
@@ -864,6 +866,7 @@
   position: relative;
   grid-area: piece;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   width: 100%;
   min-height: 100px;
@@ -885,6 +888,8 @@
 .piece-symbol {
   position: relative;
   z-index: 1;
+  max-width: 100%;
+  height: auto;
 }
 .piece-symbol path {
   stroke: var(--ink);

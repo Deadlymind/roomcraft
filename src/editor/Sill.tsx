@@ -21,7 +21,7 @@ export function useDayPlayer(sky: Sky, time: number, onTime: (time: number) => v
   const set = useRef(onTime);
   useEffect(() => {
     set.current = onTime;
-    if (!playing) from.current = time;
+    from.current = time;
   });
   useEffect(() => {
     if (!playing) return;

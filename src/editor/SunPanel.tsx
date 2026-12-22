@@ -83,9 +83,9 @@ function DaySlider({ day, onChange }: { day: number; onChange: (day: number) => 
   );
 }
 
-export function SunPanel({ room, sun }: { room: RoomState; sun: Sun }) {
+export function SunPanel({ room, sun, onTime }: { room: RoomState; sun: Sun; onTime: (time: number) => void }) {
   useLocale();
-  const { doc, plan, time, item, edit, setTime } = room;
+  const { doc, plan, time, item, edit } = room;
   const { sky } = doc;
   const change = (next: Partial<Sky>, label?: string) => edit((from) => ({ ...from, sky: { ...from.sky, ...next } }), label);
   const [rise, down] = daylight(sky);
@@ -170,7 +170,7 @@ export function SunPanel({ room, sun }: { room: RoomState; sun: Sun }) {
             label={t("Sun on this piece through the year: {name}", { name: nameOf(shown) })}
             onPick={(day, nextTime) => {
               change({ day }, "day");
-              if (nextTime !== undefined) setTime(nextTime);
+              if (nextTime !== undefined) onTime(nextTime);
             }}
           />
           <p data-user-content="">{plural(Math.round(year.hours), "{count} hour of sun in a year without clouds", "{hours} hours of sun in a year without clouds", { hours: whole(year.hours) })}</p>
