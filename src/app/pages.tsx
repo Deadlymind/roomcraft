@@ -66,11 +66,11 @@ export function Formats() {
   return (
     <dl className="site-formats">
       <div>
-        <dt>Input</dt>
+        <dt>Input format</dt>
         <dd>{g.input}</dd>
       </div>
       <div>
-        <dt>Output</dt>
+        <dt>Output formats</dt>
         <dd>{g.output}</dd>
       </div>
     </dl>

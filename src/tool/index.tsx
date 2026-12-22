@@ -716,7 +716,8 @@ export default function RoomCraft() {
               ) : (
                 <>
                   <p className="hint">
-                    Drag pieces to move them. Grid squares are 25 cm.
+                    Drag pieces to move them. Each grid square measures 25 cm
+                    on each side.
                   </p>
                   <label className="check">
                     <input
@@ -744,8 +745,8 @@ export default function RoomCraft() {
               <p id="room-shortcuts" className="hint full" translate="no">
                 {t(
                   three
-                    ? "Drag or use the arrow keys to orbit. Home resets the view."
-                    : "Arrow keys move 1 cm. Hold Shift for 10 cm. R rotates the selected piece.",
+                    ? "Drag or use the arrow keys to look around the room. Press Home to reset the view."
+                    : "Use the arrow keys to move a piece by 1 cm. Hold Shift to move it by 10 cm. Press R to rotate it.",
                 )}
               </p>
             </div>
@@ -831,7 +832,7 @@ export default function RoomCraft() {
                     ? t("No pieces in this room")
                     : plural(
                         room.items.length,
-                        "Choose from {count} piece",
+                        "Select a piece ({count} available)",
                         "Choose from {count} pieces",
                       )}
                 </option>
@@ -971,8 +972,7 @@ export default function RoomCraft() {
               </div>
             ) : (
               <p className="hint">
-                Pick a piece in the scene to adjust its position, size, colour
-                and rotation. Drag the scene to change your viewpoint.
+                Select a piece to change its position, size, colour or rotation.
               </p>
             )}
           </div>
@@ -995,12 +995,13 @@ export default function RoomCraft() {
               ))}
             </div>
             <p className="hint">
-              All sizes are in centimetres. Check actual clearances before
-              buying furniture. The 3D view uses low cutaway walls.
+              All measurements are in centimetres. Before buying furniture,
+              check how much space you’ll have around it. The 3D view shows
+              lower walls so you can see inside.
             </p>
             {ready && draftAvailable && (
               <p className="hint" translate="no">
-                {t("This tab keeps a draft on reload. Use Save plan to keep a file.")}
+                {t("Your draft stays in this tab when you reload the page. Choose “Save plan” to download a copy.")}
               </p>
             )}
           </div>
