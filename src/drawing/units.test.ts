@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setDictionary } from "@/i18n";
 import { clock, digital, readTime } from "./units";
 
 describe("times that people type", () => {
@@ -35,5 +36,13 @@ describe("times that people type", () => {
     for (let minutes = 0; minutes < 1440; minutes += 7) expect(readTime(digital(minutes))).toBe(minutes);
     expect(digital(545)).toBe("09:05");
     expect(clock(545)).toBe("9:05");
+  });
+
+  it.each(["ar", "bn", "de", "hi", "id", "ko", "ur", "zh"])("are shown with 24 hours in %s, so that they can be typed again", (lang) => {
+    const times = [0, 545, 950, 1439];
+    setDictionary(lang, {});
+    const shown = times.map((one) => clock(one));
+    setDictionary("en", {});
+    expect(shown.map((one) => readTime(one))).toEqual(times);
   });
 });

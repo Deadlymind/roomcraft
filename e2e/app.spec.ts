@@ -153,7 +153,7 @@ test.describe("in the editor", () => {
     await openEditor(page);
     const [left, upper] = [number(page, "To the left wall"), number(page, "To the upper wall")];
     await expect(left).toHaveValue("296");
-    await expect(page.locator(".sill-key")).toHaveText("Sun on this piece");
+    await expect(page.locator(".sill-key")).toHaveText("In the sun");
     await snap(page, "app-editor");
     await drag(page, await middle(inRoom(page, 4)), [-60, 50]);
     await expect(left).not.toHaveValue("296");
@@ -842,6 +842,7 @@ for (const [name, width, height] of [
   ["small-tablet", 768, 1024],
   ["small-laptop", 1024, 700],
   ["short-window", 1280, 720],
+  ["low-window", 1366, 650],
 ] as const)
   test(`fits a ${name.replace("-", " ")}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -852,3 +853,16 @@ for (const [name, width, height] of [
       await snap(page, `app-${name}${address === "/" ? "-home" : "-editor"}`);
     }
   });
+
+test("the headline finds room on the wall in every language", async ({ page }) => {
+  for (const [lang, width, height] of [["en", 1366, 650], ["ar", 1366, 650], ["ar", 1024, 700], ["ru", 1024, 700], ["de", 1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page);
+    const where = `${lang} at ${width} × ${height}`;
+    const [words, sofa] = [await page.locator(".hero-words").boundingBox(), await page.locator('.hero-stage [data-piece="item 2"]').boundingBox()];
+    expect(words && sofa && words.y + words.height <= sofa.y + 2, `${where}: above the sofa`).toBe(true);
+    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), where).toBeGreaterThan(28);
+  }
+});

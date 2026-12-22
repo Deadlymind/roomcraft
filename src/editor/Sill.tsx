@@ -65,7 +65,7 @@ export function Sill({ sky, time, onTime, sunny, onDay, playing, onPlay }: Props
         {sunny.length > 0 && (
           <span className="sill-key" dir="auto" data-user-content="">
             <i />
-            {t("Sun on this piece")}
+            {t("In the sun")}
           </span>
         )}
         <input

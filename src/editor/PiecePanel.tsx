@@ -6,7 +6,7 @@ import { nameOf } from "@/drawing/names";
 import { PieceSymbol } from "@/drawing/pieces";
 import { clock, cm, together } from "@/drawing/units";
 import { t } from "@/i18n";
-import { sunny } from "@/room/catalog";
+import { sunny, titleOf } from "@/room/catalog";
 import { nameOfColor, paintsFor } from "@/room/colors";
 import { changeItem, resizeItem } from "@/room/edit";
 import { isWay, lengthOf, openingSize } from "@/room/openings";
@@ -55,7 +55,7 @@ function ItemPanel({ item, room, spans, onSun }: { item: Item; room: RoomState; 
           type="text"
           data-field="name"
           value={item.name ?? ""}
-          placeholder={t(item.kind)}
+          placeholder={t(titleOf(item.kind))}
           maxLength={limits.name}
           onChange={(event) => {
             const name = event.currentTarget.value;

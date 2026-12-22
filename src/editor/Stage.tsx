@@ -1,6 +1,7 @@
 "use client";
 // The large view with its tools, and what one can do with the piece that is selected.
 import { ArrowDown, ArrowUp, Copy, DoorOpen, House, MoveHorizontal, PencilRuler, Rotate3d, RotateCcw, RotateCw, Ruler, Trash2, Undo, Redo } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { nameOf } from "@/drawing/names";
 import { t } from "@/i18n";
 import type { Patch, Sun } from "@/room/sun";
@@ -65,6 +66,14 @@ export function Stage({ room, look, sun, patches, ways, showWays, onWays, onMeas
   useLocale();
   const { plan, item, opening, tape, hold } = room;
   const { view } = look;
+  const stage = useRef<HTMLElement>(null);
+  // The style sheet keeps the room clear of the two columns of buttons, which are as wide as their longest word.
+  useEffect(() => {
+    const columns = [...(stage.current?.querySelectorAll<HTMLElement>(".stage-look, .stage-tools") ?? [])];
+    const watcher = new ResizeObserver(() => stage.current?.style.setProperty("--tools", `${Math.max(...columns.map((one) => one.offsetWidth))}px`));
+    for (const one of columns) watcher.observe(one);
+    return () => watcher.disconnect();
+  }, []);
   const picked = item ? nameOf(item) : opening && t(opening.kind);
   const hint = tape
     ? t("Drag the two ends of the tape.")
@@ -79,7 +88,7 @@ export function Stage({ room, look, sun, patches, ways, showWays, onWays, onMeas
     </button>
   );
   return (
-    <section className={`stage ${view}`} aria-label={t("Your room")}>
+    <section className={`stage ${view}`} aria-label={t("Your room")} ref={stage}>
       {view === "plan" ? (
         <PlanView plan={plan} patches={patches} room={room} hold={hold} ways={ways} showWays={showWays} locate={locate} stand={look.solid === "inside" ? look.stand : null} />
       ) : (
@@ -116,6 +125,14 @@ export function Stage({ room, look, sun, patches, ways, showWays, onWays, onMeas
             {tool(<Trash2 {...icon} />, t("Remove"), item ? t("Remove piece") : t("Remove from the wall"), room.remove)}
           </div>
         )}
+        {/* The same words without any height: the column has its width before a piece is picked, and the room doesn't jump. */}
+        <div className="tools tool-widths" aria-hidden="true">
+          {[t("Turn"), t("Duplicate"), t("Remove")].map((word) => (
+            <span key={word} className="tool">
+              {word}
+            </span>
+          ))}
+        </div>
       </div>
       {view === "inside" && <Steps look={look} />}
       {hint && (

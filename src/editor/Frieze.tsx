@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { OpeningFront, Silhouette } from "@/drawing/pieces";
 import { cm } from "@/drawing/units";
 import { t } from "@/i18n";
-import { catalog, type Group, groups, type Kind, kinds } from "@/room/catalog";
+import { catalog, type Group, groups, type Kind, kinds, titleOf } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
 import { openingSize } from "@/room/openings";
 import { type OpeningKind, openingKinds } from "@/room/plan";
@@ -179,7 +179,7 @@ export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Prop
                     type="button"
                     data-kind={kind}
                     tabIndex={reached === kind ? 0 : -1}
-                    title={`${t(kind)}, ${cm(...catalog[kind].size)}`}
+                    title={`${t(titleOf(kind))}, ${cm(...catalog[kind].size)}`}
                     onPointerDown={lift(kind)}
                     onClick={() => {
                       if (!dragged.current) onAdd(kind);
@@ -189,7 +189,7 @@ export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Prop
                     <span className={kind === "Hanging lamp" ? "frieze-stand hangs" : "frieze-stand"} style={{ height: tallest * scale }}>
                       <Silhouette kind={kind} scale={scale} />
                     </span>
-                    <span>{kind}</span>
+                    <span>{titleOf(kind)}</span>
                   </button>
                 </li>
               ))}

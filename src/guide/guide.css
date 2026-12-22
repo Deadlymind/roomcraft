@@ -122,6 +122,9 @@
   align-items: start;
   padding: clamp(48px, 7vw, 100px) var(--pad);
 }
+.hands {
+  padding-block-end: clamp(28px, 3vw, 44px);
+}
 .limits h2,
 .take h2,
 .hands h2 {
@@ -197,8 +200,14 @@
   font: 500 16px/1 var(--font);
 }
 .guide-end {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr);
+  column-gap: clamp(28px, 6vw, 96px);
   padding: 0 var(--pad) clamp(56px, 8vw, 110px);
-  text-align: center;
+}
+.guide-end a {
+  grid-column: 2;
+  justify-self: start;
 }
 
 @media (max-width: 859px) {
@@ -214,6 +223,9 @@
   .take,
   .hands {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-end {
+    display: block;
   }
   .morning-hours {
     grid-template-columns: repeat(2, minmax(0, 1fr));

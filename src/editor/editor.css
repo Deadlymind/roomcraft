@@ -6,12 +6,13 @@
   display: grid;
   grid-template: "bar bar" auto "stage side" minmax(0, 1fr) "sill side" auto "frieze side" auto / minmax(0, 1fr) clamp(324px, 26vw, 388px);
   height: calc(100svh - 66px);
-  min-height: 620px;
+  min-height: 560px;
 }
 .studio .btn {
   min-height: 44px;
   padding: 6px 14px;
   font-size: 17px;
+  overflow-wrap: normal;
 }
 .studio .btn.quiet {
   border-color: transparent;
@@ -38,6 +39,7 @@
   border-block-end: 1px solid var(--line);
 }
 .bar .bar-title {
+  flex-shrink: 0.3;
   min-width: 90px;
   max-width: 34vw;
   padding: 4px 12px;
@@ -153,7 +155,7 @@
   padding: var(--free);
 }
 .stage > .plan-view {
-  padding: 8px 108px;
+  padding: 8px calc(var(--tools, 80px) + 28px);
 }
 .plan-view {
   display: grid;
@@ -243,6 +245,12 @@
 .tool:focus-visible {
   z-index: 1;
 }
+.tool-widths {
+  height: 0;
+  margin-block-start: -10px;
+  overflow: hidden;
+  visibility: hidden;
+}
 .stage-hint {
   position: absolute;
   inset-block-end: 12px;
@@ -273,10 +281,10 @@
 }
 @container stage (max-width: 880px) {
   .stage > .room-view {
-    --free: 12px 80px;
+    --free: 12px calc(var(--tools, 70px) + 10px);
   }
   .stage > .plan-view {
-    padding-inline: 86px;
+    padding-inline: calc(var(--tools, 70px) + 16px);
   }
   .stage-look {
     inset-inline-start: 8px;
@@ -1599,6 +1607,12 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .tool-widths {
+    display: none;
+  }
+  .bar .bar-title {
+    font-size: 22px;
+  }
   .bar .btn {
     padding: 6px 11px;
   }
@@ -1626,5 +1640,12 @@
   }
   .actions .btn {
     flex: 1 1 auto;
+  }
+}
+/* The narrowest phones: the names of the views and the tools share one line in every language. */
+@media (max-width: 379px) {
+  .stage .views label > span {
+    padding-inline: 7px;
+    font-size: 15px;
   }
 }

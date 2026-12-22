@@ -16,10 +16,13 @@ export const area = (value: number): string => t("{area} m²", { area: new Intl.
 /** The site is written in British English, so its dates and times are British too. */
 const region = (): string => (locale() === "en" ? "en-GB" : locale());
 
+/** Every language gets 24 hours, like the field in which people type a time. */
+const wholeDay = { hour: "numeric", minute: "2-digit", hourCycle: "h23" } as const;
+
 /** Minutes after midnight as a time of day. */
 export function clock(minutes: number): string {
   const inside = Math.min(1439, Math.max(0, Math.round(minutes)));
-  return new Intl.DateTimeFormat(region(), { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2027, 0, 1, 0, inside)));
+  return new Intl.DateTimeFormat(region(), { ...wholeDay, timeZone: "UTC" }).format(new Date(Date.UTC(2027, 0, 1, 0, inside)));
 }
 /** Minutes after midnight as a clock without a face shows them, for fields that people type into. */
 export const digital = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -41,7 +44,7 @@ export function readTime(text: string): number | null {
   return (half ? (hours % 12) + (half.toLowerCase() === "p" ? 12 : 0) : hours) * 60 + minutes;
 }
 /** A moment in this visitor's time, such as "8 October at 15:50". */
-export const dayAndTime = (at: number): string => new Intl.DateTimeFormat(region(), { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(at);
+export const dayAndTime = (at: number): string => new Intl.DateTimeFormat(region(), { day: "numeric", month: "long", ...wholeDay }).format(at);
 /** A day of the year, such as "8 October". */
 export const calendarDay = (day: number): string => new Intl.DateTimeFormat(region(), { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2027, 0, day)));
 export const monthName = (month: number, long = false): string => new Intl.DateTimeFormat(region(), { month: long ? "long" : "short", timeZone: "UTC" }).format(new Date(Date.UTC(2027, month, 1)));

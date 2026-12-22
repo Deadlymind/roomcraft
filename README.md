@@ -4,7 +4,7 @@
 
 Arrange a room and see the sun move through it. RoomCraft is a room planner that runs entirely in the browser: a floor plan to scale, the same room in 3D, and daylight that falls where it would really fall at that hour, in that city, on that day.
 
-**[Open RoomCraft](https://roomcraft.deadlymind.com)** · [More free tools](https://deadlymind.com/en/loadout)
+**[Open RoomCraft](https://roomcraft.deadlymind.com)**, or see the [other free tools](https://deadlymind.com/en/loadout) it belongs to.
 
 ## What it can do
 
@@ -13,7 +13,7 @@ Arrange a room and see the sun move through it. RoomCraft is a room planner that
 - **Doors and windows** in all four walls, with hinges and opening direction. Whatever stands in the way of a door is named.
 - **Walkways.** Every way between the furniture has a width, and one below 60 cm is marked on the floor.
 - **A measuring tape**, dimension lines that follow every move, and names and numbers on the plan.
-- **30 kinds of furniture** drawn to scale, plus your own pieces with a name, a size and a colour. Wall blocks turn a rectangle into an L-shaped room.
+- **28 kinds of furniture** drawn to scale, plus your own pieces with a name, a size and a colour. Wall blocks turn a rectangle into an L-shaped room.
 - **Two layouts of one room**, side by side, each with its free floor, its narrowest way and what is wrong with it.
 - **Ways out:** a PDF at a true scale such as 1:50, a picture, a 3D model (GLB), a shopping list (CSV), a room file, and a link that carries the whole room in its address.
 - 20 languages, light and dark, works without a connection once it has been opened.
@@ -47,7 +47,7 @@ A static export of Next.js with React and strict TypeScript. The engines are pla
 
 ## Development
 
-Node.js 26 and npm 12.
+Needs Node.js 26.
 
 ```sh
 npm ci

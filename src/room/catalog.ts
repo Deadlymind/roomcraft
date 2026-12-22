@@ -14,6 +14,8 @@ type Role = "flat" | "seat" | "chair" | "table" | "beside";
 
 type Spec = {
   group: Group;
+  /** What people read, where the name of the kind has a second meaning. */
+  title?: string;
   /** Width, depth and height in centimetres. */
   size: readonly [w: number, d: number, h: number];
   color: string;
@@ -40,7 +42,7 @@ const specs = {
   "Round table": { group: "Eating", size: [110, 110, 75], color: "#f4e9de", role: "table", visit: "around" },
   Chair: { group: "Eating", size: [46, 52, 82], color: "#2f6f5b", role: "chair", rest: 46 },
   Bench: { group: "Eating", size: [132, 42, 46], color: "#8a5a3c", role: "seat" },
-  Kitchen: { group: "Eating", size: [200, 60, 90], color: "#8fae9b", visit: "front" },
+  Kitchen: { group: "Eating", title: "Kitchen units", size: [200, 60, 90], color: "#8fae9b", visit: "front" },
   Fridge: { group: "Eating", size: [60, 66, 185], color: "#f7f1ea", visit: "front" },
   Bed: { group: "Sleeping", size: [160, 205, 95], color: "#8fb09c", role: "seat", visit: "around", rest: 52 },
   Nightstand: { group: "Sleeping", size: [45, 40, 48], color: "#c79a6b", role: "beside" },
@@ -62,5 +64,7 @@ export const catalog: Record<Kind, Spec> = specs;
 export const kinds = Object.keys(specs) as Kind[];
 export const isKind = (name: unknown): name is Kind => typeof name === "string" && Object.hasOwn(specs, name);
 export const roleOf = (kind: Kind): Role | undefined => catalog[kind].role;
+/** The English name of a kind, which is also the key of its translations. */
+export const titleOf = (kind: Kind): string => catalog[kind].title ?? kind;
 /** Pieces for which it matters when the sun reaches them. */
 export const sunny = (kind: Kind): boolean => roleOf(kind) !== "flat" && kind !== "Floor lamp" && kind !== "Wall block";

@@ -37,11 +37,30 @@ function fits(block: HTMLElement, { width, height, lamp }: Place): boolean {
   if (block.scrollHeight > height || block.scrollWidth > width + 1) return false;
   const { left, top } = block.getBoundingClientRect();
   return [...block.children].every((child) => {
+    const box = child.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(child);
-    const lines = child instanceof HTMLAnchorElement ? [child.getBoundingClientRect()] : [...range.getClientRects()];
-    return lines.every((line) => line.bottom - top < lamp.top || line.right - left < lamp.left);
+    const button = child instanceof HTMLAnchorElement;
+    // The boxes of the letters are taller than the line in the middle of which they stand.
+    const high = button ? box.height : Number.parseFloat(getComputedStyle(child).lineHeight);
+    return (button ? [box] : [...range.getClientRects()]).every((line) => (line.top + line.bottom + high) / 2 - top < lamp.top || line.right - left < lamp.left);
   });
+}
+
+/** Makes the lettering as big as the wall allows. The size that was found is a share of the wanted one. */
+function letter(block: HTMLElement, place: Place | null): void {
+  const biggest = (sentences: "all" | "few"): number => {
+    block.dataset.words = sentences;
+    let share = 1;
+    for (; share > 0.4; share -= 0.03) {
+      block.style.setProperty("--fit", share.toFixed(2));
+      if (!place || fits(block, place)) break;
+    }
+    return share;
+  };
+  const all = biggest("all");
+  // On low windows the paragraph makes the headline small. Then it goes, if that helps enough.
+  if (all < 0.8 && biggest("few") < all * 1.1) biggest("all");
 }
 
 /** The editor with this room in it. */
@@ -89,13 +108,7 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
 
   const words = useRef<HTMLDivElement>(null);
   useBrowserLayoutEffect(() => {
-    // Some languages need more words than the wall has room for, so the lettering gets smaller.
-    const block = words.current;
-    if (!block || !place) return;
-    for (let level = 1; level > 0.47; level -= 0.03) {
-      block.style.setProperty("--fit", level.toFixed(2));
-      if (fits(block, place)) break;
-    }
+    if (words.current) letter(words.current, place);
   }, [place, locale]);
 
   const state = useMemo(() => ({ doc, time: Math.round(time) }), [doc, time]);
@@ -139,7 +152,7 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
       <div className="hero-words" ref={words} style={place ? { left: place.left, width: place.width } : undefined}>
         <h1 id="hero-title">Plan a room and watch the sun cross it.</h1>
         <p style={place ? { maxWidth: place.lamp.left } : undefined}>Furniture to scale, and light where it would really fall.</p>
-        <a className="btn solid" href={address.href} onClick={follow}>
+        <a className="btn solid" style={place ? { maxWidth: place.lamp.left - 4 } : undefined} href={address.href} onClick={follow}>
           Open this room in the editor
         </a>
       </div>

@@ -41,7 +41,7 @@ for (const lang of ["de", "ar"])
       await look("piece-end");
       await page.locator("body").press("v");
       await look("plan");
-      await page.locator(".downloads [popovertarget]").click();
+      await page.locator(".downloads > [popovertarget]").click();
       await look("menu");
       await page.keyboard.press("Escape");
       await page.locator(".rooms-button").click();

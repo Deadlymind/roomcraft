@@ -1,9 +1,9 @@
 // What pieces are called on a drawing, and which of them lies on top.
 import { t } from "@/i18n";
-import { roleOf } from "@/room/catalog";
+import { roleOf, titleOf } from "@/room/catalog";
 import type { Item } from "@/room/plan";
 
-export const nameOf = (item: Pick<Item, "name" | "kind">): string => item.name || t(item.kind);
+export const nameOf = (item: Pick<Item, "name" | "kind">): string => item.name || t(titleOf(item.kind));
 
 /** The order in which pieces lie on top of each other. */
 export const stacked = (items: readonly Item[]): Item[] => {

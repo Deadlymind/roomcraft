@@ -64,6 +64,7 @@
 .year-hours span {
   position: absolute;
   inset-inline-end: 0;
+  white-space: nowrap;
   transform: translateY(-50%);
 }
 .year-chart input {
