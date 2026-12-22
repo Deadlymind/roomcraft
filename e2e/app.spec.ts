@@ -892,15 +892,19 @@ test("two layouts stay large on a small laptop", async ({ page }) => {
   await snap(page, "app-small-laptop-compare");
 });
 
-test("the headline finds room on the wall in every language", async ({ page }) => {
-  for (const [lang, width, height, least] of [["en", 1366, 650, 38], ["ar", 1366, 650, 24], ["ar", 1024, 700, 24], ["ru", 1024, 700, 24], ["de", 1440, 900, 24]] as const) {
+for (const [lang, width, height, least] of [
+  ["en", 1366, 650, 38],
+  ["ar", 1366, 650, 24],
+  ["ar", 1024, 700, 24],
+  ["ru", 1024, 700, 24],
+  ["de", 1440, 900, 24],
+] as const)
+  test(`the headline finds room on the wall in ${lang} at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(`/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
     await settle(page);
-    const where = `${lang} at ${width} × ${height}`;
     const [words, sofa] = [await page.locator(".hero-words").boundingBox(), await page.locator('.hero-stage [data-piece="item 2"]').boundingBox()];
-    expect(words && sofa && words.y + words.height <= sofa.y + 2, `${where}: above the sofa`).toBe(true);
-    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), `${where}: still a headline`).toBeGreaterThan(least);
-  }
-});
+    expect(words && sofa && words.y + words.height <= sofa.y + 2, "above the sofa").toBe(true);
+    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), "still a headline").toBeGreaterThan(least);
+  });

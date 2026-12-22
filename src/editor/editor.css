@@ -1637,8 +1637,7 @@
     height: 42px;
   }
   .bar .btn > span,
-  .tool > span,
-  .sill-date {
+  .tool > span {
     /* The name stays for people who listen to the page. */
     position: absolute;
     width: 1px;
@@ -1647,7 +1646,9 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .tool-widths {
+  /* The day has a tab of its own here, always in view. */
+  .tool-widths,
+  .sill-date {
     display: none;
   }
   .bar .bar-title {
