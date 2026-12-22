@@ -10,6 +10,7 @@
 }
 .studio .btn {
   min-height: 44px;
+  min-width: min-content;
   padding: 6px 14px;
   font-size: 17px;
   overflow-wrap: normal;
@@ -63,6 +64,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.layouts .pick > div {
+  flex-wrap: nowrap;
+}
+.layouts label {
+  white-space: nowrap;
 }
 .downloads {
   display: flex;
@@ -1352,6 +1359,34 @@
     max-width: none;
     padding-block-start: 4px;
     white-space: nowrap;
+  }
+  /* Two rooms need the height more than the furniture that waits below them. */
+  .studio:has(.compare) .frieze {
+    display: none;
+  }
+}
+/* Small laptops: beside two layouts the link is a sign, and the numbers of a layout stand below their names. */
+@media (min-width: 1000px) and (max-width: 1299px) {
+  .bar:has(.layouts) .copy-link {
+    padding-inline: 12px;
+  }
+  .bar:has(.layouts) .copy-link > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .half dl {
+    grid-template-columns: 1fr 1fr;
+  }
+  .half dl > div {
+    display: block;
+  }
+  .half-buttons .btn {
+    flex: 1 1 0;
+    padding-inline: 8px;
   }
 }
 

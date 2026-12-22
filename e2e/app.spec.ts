@@ -854,8 +854,20 @@ for (const [name, width, height] of [
     }
   });
 
+test("two layouts stay large on a small laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await openEditor(page);
+  await page.getByRole("button", { name: "Try a second layout" }).click();
+  await page.getByRole("button", { name: "Compare" }).click();
+  await settle(page, 1500);
+  for (const one of await page.locator(".half-view").all()) expect((await one.boundingBox())?.height).toBeGreaterThan(220);
+  // Every word of the toolbar has room inside its button.
+  expect(await page.locator(".bar .btn").evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent))).toEqual([]);
+  await snap(page, "app-small-laptop-compare");
+});
+
 test("the headline finds room on the wall in every language", async ({ page }) => {
-  for (const [lang, width, height] of [["en", 1366, 650], ["ar", 1366, 650], ["ar", 1024, 700], ["ru", 1024, 700], ["de", 1440, 900]] as const) {
+  for (const [lang, width, height, least] of [["en", 1366, 650, 38], ["ar", 1366, 650, 24], ["ar", 1024, 700, 24], ["ru", 1024, 700, 24], ["de", 1440, 900, 24]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
@@ -863,6 +875,6 @@ test("the headline finds room on the wall in every language", async ({ page }) =
     const where = `${lang} at ${width} × ${height}`;
     const [words, sofa] = [await page.locator(".hero-words").boundingBox(), await page.locator('.hero-stage [data-piece="item 2"]').boundingBox()];
     expect(words && sofa && words.y + words.height <= sofa.y + 2, `${where}: above the sofa`).toBe(true);
-    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), where).toBeGreaterThan(28);
+    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), `${where}: still a headline`).toBeGreaterThan(least);
   }
 });

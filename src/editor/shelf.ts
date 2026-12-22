@@ -1,6 +1,5 @@
 // The rooms somebody has worked on before, kept in this browser.
-import { readKey, removeKey, writeKey } from "@/kit";
-import { asideOf } from "@/kit/keep";
+import { asideOf, readKey, removeKey, removeKeys, writeKey, writeKeys } from "@/kit";
 import { pack, readSaved, type Saved } from "@/room/doc";
 
 /** Where the room in the editor is kept, and where the one of the first version was for as long as its tab was open. */
@@ -54,12 +53,11 @@ export async function drafts(): Promise<Kept[]> {
 
 /** Removes every room from this browser. What it returns puts them back. */
 export async function clearRooms(): Promise<() => Promise<void>> {
-  const before = await Promise.all([draftKey, otherTab, key].map(async (name) => [name, await readKey(name)] as const));
-  for (const [name] of before) await removeKey(name);
+  const names = [draftKey, otherTab, key];
+  const before = await Promise.all(names.map(async (name) => [name, await readKey(name)] as const));
+  await removeKeys(names);
   window.sessionStorage.removeItem(oldDraft);
-  return async () => {
-    for (const [name, value] of before) if (value !== undefined) await writeKey(name, value);
-  };
+  return () => writeKeys(before.filter(([, value]) => value !== undefined));
 }
 
 export async function discard(id: string): Promise<void> {
