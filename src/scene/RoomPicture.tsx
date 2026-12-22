@@ -34,11 +34,11 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
   else brush.paint(canvas, picture, density() * (moving ? quality : 1));
   if (moving && quality < 1) rough.set(canvas, picture);
   else rough.delete(canvas);
-  // When the next frame is late, the picture was too large for this device.
+  // When the next frame is late, the picture was too large for this device. When it is very late, much too large.
   if (moving)
     requestAnimationFrame(() => {
       const cost = performance.now() - now;
-      quality = cost > 40 ? Math.max(0.45, quality * 0.85) : Math.min(1, quality * 1.04);
+      quality = cost > 40 ? Math.max(0.45, quality * (cost > 150 ? 0.5 : 0.85)) : Math.min(1, quality * 1.04);
     });
   canvas.dataset.painted = String(Number(canvas.dataset.painted ?? 0) + 1);
 }

@@ -29,7 +29,7 @@ export type Part =
 
 /** How the shader treats a surface. */
 export const surface = { plain: 0, floor: 1, glow: 2, sky: 3, cut: 4, mark: 5, glass: 6, leaf: 7, wall: 8, water: 9 } as const;
-export type Surface = (typeof surface)[keyof typeof surface];
+type Surface = (typeof surface)[keyof typeof surface];
 export type Rgb = readonly [r: number, g: number, b: number];
 
 /** Bytes per corner: position, normal and wall, colour and surface, and where the part begins that it belongs to. */

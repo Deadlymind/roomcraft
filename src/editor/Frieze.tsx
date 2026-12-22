@@ -139,7 +139,6 @@ export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Prop
           <li>
             <button
               type="button"
-              className="frieze-own"
               data-kind="Box"
               tabIndex={reached === "Box" ? 0 : -1}
               title={t("Add a piece with your own name and size")}

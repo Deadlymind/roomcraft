@@ -10,7 +10,7 @@ export type Group = (typeof groups)[number];
  *   table     what people sit at
  *   beside    stands right next to a seat or a bed and leaves no passage there
  */
-export type Role = "flat" | "seat" | "chair" | "table" | "beside";
+type Role = "flat" | "seat" | "chair" | "table" | "beside";
 
 type Spec = {
   group: Group;

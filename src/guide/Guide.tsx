@@ -1,42 +1,22 @@
 "use client";
 // How a room is planned, shown on one bedroom that gets further with every step.
 import { useMemo, useState } from "react";
-import { scaleFor } from "@/drawing/around";
 import type { Choice } from "@/drawing/hold";
-import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { clock, cm, sizes, whole } from "@/drawing/units";
+import { cm, whole } from "@/drawing/units";
 import { t } from "@/i18n";
 import { Keys } from "@/kit";
 import { inspect } from "@/room/checks";
-import { type Plan, planOf } from "@/room/plan";
-import { sample } from "@/room/samples";
-import { dayOf, patchesOf, sunAt } from "@/room/sun";
+import type { Plan } from "@/room/plan";
 import { clearWidth } from "@/room/walk";
-import { useSize } from "@/scene/RoomPicture";
 import { useLocale } from "@/use-locale";
+import { room } from "./bedroom";
+import { Figure } from "./Figure";
+import { Morning } from "./Morning";
 import "./guide.css";
 
-const bedroom = sample("Bedroom");
-const room = planOf(bedroom);
 const bare: Plan = { ...room, items: [] };
 const wardrobe = room.items.find((one) => one.kind === "Wardrobe");
 const chosen: Choice | null = wardrobe ? { type: "item", id: wardrobe.id } : null;
-/** The longest day, on which the light begins on the floor beside the wardrobe and ends at the window. */
-const midsummer = { ...bedroom.sky, day: dayOf(6, 21) };
-const mornings = [480, 540, 600, 690];
-
-type FigureProps = Omit<React.ComponentProps<typeof PlanDrawing>, "scale" | "margin" | "title"> & { /** The scale until the real width is known. */ first: number };
-
-/** The plan as wide as its column. */
-function Figure({ plan, measures = "none", first, ...rest }: FigureProps) {
-  useLocale();
-  const [frame, size] = useSize<HTMLDivElement>();
-  return (
-    <div className="guide-plan" ref={frame}>
-      <PlanDrawing plan={plan} measures={measures} scale={size ? scaleFor(plan, size.width, Number.POSITIVE_INFINITY, measures) : first} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} {...rest} />
-    </div>
-  );
-}
 
 /** One wardrobe, any depth: the way beside the bed gets narrower as it grows. */
 function Ways() {
@@ -120,20 +100,7 @@ export function Guide() {
 
       <Ways />
 
-      <section className="morning" aria-labelledby="morning-title">
-        <div className="morning-words">
-          <h2 id="morning-title">Follow the sun</h2>
-          <p>Turn the ring with the N until it matches your room, then choose the nearest city and a day. From then on the light on the floor lies where it would really be at that hour. Here it is the 21st of June.</p>
-        </div>
-        <ol className="morning-hours">
-          {mornings.map((time) => (
-            <li key={time}>
-              <Figure plan={room} first={0.66} labels={false} patches={patchesOf(room, sunAt(midsummer, time).toward)} />
-              <span data-user-content="">{clock(time)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Morning />
 
       <section className="limits" aria-labelledby="limits-title">
         <h2 id="limits-title">What is calculated, and what is not</h2>

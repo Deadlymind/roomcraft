@@ -12,7 +12,7 @@ export const clearWidth = 60;
 /** Closer than this, two pieces simply stand together. */
 export const together = 25;
 /** Enough for the legs between a sofa and the table in front of it. */
-export const legRoom = 30;
+const legRoom = 30;
 
 export type Passage = {
   key: string;

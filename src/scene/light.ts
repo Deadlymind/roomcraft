@@ -14,7 +14,7 @@ const between = (a: number, b: number, x: number): number => {
 const blend = (a: Color, b: Color, part: number): Color => [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part];
 const times = (a: Color, by: number): Color => [a[0] * by, a[1] * by, a[2] * by];
 
-export type Light = {
+type Light = {
   /** 0 at night, 1 by day. */
   day: number;
   sun: Color;

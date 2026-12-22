@@ -34,7 +34,7 @@ export function leavesOf({ kind, w }: Pick<Opening, "kind" | "w">): number {
   return w > 115 ? 2 : 1;
 }
 
-export type Swing = { hinge: Point; radius: number; /** The end of the leaf when closed and when open. */ closed: Point; open: Point; /** The square the quarter circle fills. */ box: Rect };
+type Swing = { hinge: Point; radius: number; /** The end of the leaf when closed and when open. */ closed: Point; open: Point; /** The square the quarter circle fills. */ box: Rect };
 
 /** The quarter circles that the leaves need inside the room. Leaves that open outwards need none. */
 export function swingsOf(opening: Opening, room: Pick<Shell, "w" | "d">): Swing[] {

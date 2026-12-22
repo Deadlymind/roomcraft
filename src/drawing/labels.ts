@@ -15,7 +15,7 @@ function lengthOf(text: string): number {
 /** The largest type, in centimetres of the plan, in which a name fits a piece. */
 export const labelSize = (name: string, w: number, d: number): number => Math.min((w * 0.86) / lengthOf(name), d * 0.34);
 
-export type Label = { /** The middle of the text. */ x: number; y: number; size: number; /** Along an upright piece a name is read from the right. */ turn: 0 | -90 };
+type Label = { /** The middle of the text. */ x: number; y: number; size: number; /** Along an upright piece a name is read from the right. */ turn: 0 | -90 };
 
 const steps = 8;
 
@@ -26,8 +26,10 @@ const steps = 8;
 export function labelOf(text: string, item: Item, above: readonly Item[], most: number, least: number): Label | null {
   const own = rectOf(item);
   const over = above.map((one) => ({ hangs: one.kind === "Hanging lamp", rect: rectOf(one) })).filter(({ rect }) => meets(own, rect));
-  for (const turn of [0, -90] as const) {
-    const size = Math.min(most, turn ? labelSize(text, own.d, own.w) : labelSize(text, own.w, own.d));
+  const flat = { turn: 0, size: Math.min(most, labelSize(text, own.w, own.d)) } as const;
+  const upright = { turn: -90, size: Math.min(most, labelSize(text, own.d, own.w)) } as const;
+  // Level names are easier to read, so only much larger letters are a reason to turn one.
+  for (const { turn, size } of upright.size > flat.size * 1.4 ? [upright, flat] : [flat, upright]) {
     if (size < least) continue;
     const long = lengthOf(text) * size;
     const [w, d] = turn ? [size * 1.2, long] : [long, size * 1.2];

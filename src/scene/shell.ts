@@ -5,9 +5,9 @@ import type { Vec } from "./mat";
 import { Builder, type Mesh, mix, type Paint, type Rgb, rgb, surface } from "./shapes";
 
 /** The number under which a wall sinks when one looks over it. */
-export const wallNumber = (side: Side): number => sides.indexOf(side) + 1;
+const wallNumber = (side: Side): number => sides.indexOf(side) + 1;
 const slab = 18;
-export const frameWidth = 5;
+const frameWidth = 5;
 /** Ceiling and walls run a little way into each other. Between edges that only touch, dots of whatever is behind shine through. */
 const lap = 0.4;
 /** The left and the right wall run this far into the other two. In the corner line itself their dark ends would shine through. */
@@ -62,7 +62,7 @@ function strip(builder: Builder, left: readonly Vec[], right: readonly Vec[], no
 
 export type ShellColors = { cut: Rgb; frame: Rgb; trim: Rgb };
 
-function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): void {
+function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors, inside: boolean): void {
   const frame = frameOf(room, side);
   const long = lengthOf(room, side);
   const own = rgb(room.wall);
@@ -71,10 +71,10 @@ function wall(builder: Builder, room: Shell, side: Side, colors: ShellColors): v
   const openings = room.openings.filter((one) => one.side === side).sort((a, b) => a.at - b.at);
 
   const p = frame.at;
-  const paintFrom = (base: number): [inner: Paint, cut: Paint] => [
-    { color: own, kind: surface.wall, wall: frame.wall, base },
-    { color: colors.cut, kind: surface.cut, wall: frame.wall, base },
-  ];
+  const paintFrom = (base: number): [inner: Paint, cut: Paint] => {
+    const inner: Paint = { color: own, kind: surface.wall, wall: frame.wall, base };
+    return [inner, inside ? inner : { color: colors.cut, kind: surface.cut, wall: frame.wall, base }];
+  };
 
   /** Walls begin a little below the floor. */
   const footOf = (low: number) => (low === 0 ? -1 : low);
@@ -231,7 +231,8 @@ function opening(builder: Builder, frame: Frame, one: Opening, room: Shell, colo
   }
 }
 
-export function buildShell(room: Shell, colors: ShellColors): Mesh {
+/** Floor and walls. Whoever stands inside sees no wall cut open, so there the cuts have the colour of the wall and can't shine through the corners. */
+export function buildShell(room: Shell, colors: ShellColors, inside = false): Mesh {
   const builder = new Builder();
   const { w, d } = room;
   const under = 1;
@@ -243,7 +244,7 @@ export function buildShell(room: Shell, colors: ShellColors): Mesh {
   builder.quad([a, b, -slab], [c, b, -slab], [c, b, 0], [a, b, 0], [0, -1, 0], paint);
   builder.quad([a, b, -slab], [a, e, -slab], [a, e, 0], [a, b, 0], [-1, 0, 0], paint);
   builder.quad([c, b, -slab], [c, e, -slab], [c, e, 0], [c, b, 0], [1, 0, 0], paint);
-  for (const side of sides) wall(builder, room, side, colors);
+  for (const side of sides) wall(builder, room, side, colors, inside);
   return builder.done();
 }
 

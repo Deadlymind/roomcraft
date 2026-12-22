@@ -4,17 +4,18 @@ import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Hold } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
-import { cm, whole } from "@/drawing/units";
+import { cm } from "@/drawing/units";
 import { t } from "@/i18n";
 import { clamp, type Point } from "@/room/geometry";
 import type { Item, Plan } from "@/room/plan";
 import type { Sun } from "@/room/sun";
 import type { Passage } from "@/room/walk";
-import { type Camera, type Free, insideCamera, onLevel, orbitCamera, project } from "@/scene/camera";
+import { type Camera, type Free, insideCamera, onLevel, orbitCamera } from "@/scene/camera";
 import { Handles } from "@/scene/Handles";
 import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
 import { colorsFor } from "@/scene/theme";
+import { WayLabels } from "@/scene/WayLabels";
 import { useLocale } from "@/use-locale";
 import { Massing } from "./Massing";
 import { type LookState, orbitBy, zooms } from "./useLook";
@@ -27,22 +28,6 @@ export function cameraOf(plan: Plan, look: Pick<LookState, "solid" | "orbit" | "
 
 /** Turns a point of the window into a point on the floor, for pieces that are carried in. */
 export type Locate = React.RefObject<((x: number, y: number) => Point | null) | null>;
-
-/** The widths of ways, written on the floor. */
-export function FloorWays({ ways, camera }: { ways: readonly Passage[]; camera: Camera }) {
-  useLocale();
-  return ways.map((one) => {
-    const [ax, ay, a] = project(camera, [...one.from, 3]);
-    const [bx, by, b] = project(camera, [...one.to, 3]);
-    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
-    if (a < 5 || b < 5 || x < 0 || y < 0 || x > camera.width || y > camera.height) return null;
-    return (
-      <span key={one.key} className={`mark-label ${one.narrow ? "" : "wide"}`} style={{ left: clamp(x, 34, camera.width - 34), top: clamp(y, 16, camera.height - 16) }} data-user-content="">
-        {t("{size} cm", { size: whole(one.width) })}
-      </span>
-    );
-  });
-}
 
 type Props = { plan: Plan; sun: Sun; look: LookState; room: Pick<RoomState, "choice" | "tape">; hold: Hold; ways: readonly Passage[]; showWays: boolean; locate?: Locate; label: string; /** The browser can't draw in 3D. */ onBroken?: () => void };
 
@@ -125,7 +110,7 @@ export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, 
           onFloor={solid === "inside" ? look.goTo : undefined}
         />
       )}
-      {camera && !broken && <FloorWays ways={showWays ? ways : narrow} camera={camera} />}
+      {camera && !broken && <WayLabels ways={showWays ? ways : narrow} camera={camera} />}
     </div>
   );
 }

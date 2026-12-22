@@ -128,7 +128,7 @@ export function sectionCamera(room: Pick<Shell, "w" | "d" | "h">, view: { width:
 }
 
 export type Stand = { x: number; y: number; /** Degrees clockwise from the upper wall. */ turn: number; /** Degrees up. */ tilt: number };
-export const eyeHeight = 160;
+const eyeHeight = 160;
 
 /** Stands in the room at eye level. */
 export function insideCamera(room: Pick<Shell, "h">, { x, y, turn, tilt }: Stand, width: number, height: number): Camera {

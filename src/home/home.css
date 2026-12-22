@@ -27,6 +27,7 @@
   margin-block: calc(18px * var(--fit, 1)) calc(20px * var(--fit, 1));
   font-size: max(17px, calc(clamp(17px, 1.45vw, 26px) * var(--fit, 1)));
   line-height: 1.32;
+  text-wrap: balance;
 }
 .hero-words .btn {
   pointer-events: auto;

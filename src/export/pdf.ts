@@ -6,8 +6,8 @@ import { barLength, pointsPerCm, scaleFor } from "@/room/scale";
 import { lettersFor, tileOf } from "./letters";
 import { ink, type Sheet } from "./sheet";
 
-export type PdfRow = { number: string; name: string; size: string; count: string };
-export type PdfContent = {
+type PdfRow = { number: string; name: string; size: string; count: string };
+type PdfContent = {
   lang: string;
   title: string;
   /** Lines under the title: size of the room, floor, time of the sun. */

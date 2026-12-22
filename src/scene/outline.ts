@@ -1,8 +1,9 @@
 // Pieces as flat outlines on the canvas, for the pointer, the focus ring and screen readers.
 import { roleOf } from "@/room/catalog";
-import { hull, type Point } from "@/room/geometry";
+import { clamp, hull, type Point } from "@/room/geometry";
 import { onWall, wallLine } from "@/room/openings";
 import { type Item, type Opening, type Plan, rectOf, type Shell, type Side, sides, wallDepth } from "@/room/plan";
+import type { Passage } from "@/room/walk";
 import { type Camera, onLevel, project } from "./camera";
 import { invert, sub, transform, type Vec } from "./mat";
 import { solidity } from "./veil";
@@ -28,6 +29,23 @@ export function outlineOf(item: Item, camera: Camera, room: number): Point[] {
       points.push([px, py]);
     }
   return hull(points);
+}
+
+/** Where the width of a way is written: in its middle, or below its red mark, which has to stay in sight. */
+export function labelSpot({ from, to, area, narrow }: Pick<Passage, "from" | "to" | "area" | "narrow">, camera: Camera): Point | null {
+  const [a, b] = [from, to].map((end) => project(camera, [...end, 3]));
+  let [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (a[2] < 5 || b[2] < 5 || x < 0 || y < 0 || x > camera.width || y > camera.height) return null;
+  const corners = area.map((point) => project(camera, [...point, 3]));
+  if (narrow && corners.every(([, , far]) => far > 5)) {
+    // The edge of the mark that is nearest to the viewer
+    const edges = corners.map((one, i) => [one, corners[(i + 1) % corners.length]]);
+    const [p, q] = edges.reduce((best, one) => (one[0][1] + one[1][1] > best[0][1] + best[1][1] ? one : best));
+    const slope = Math.abs(q[1] - p[1]) / Math.max(1, Math.abs(q[0] - p[0]));
+    x = (p[0] + q[0]) / 2;
+    y = (p[1] + q[1]) / 2 + 16 + Math.min(16, slope * 28);
+  }
+  return [clamp(x, 40, camera.width - 40), clamp(y, 16, camera.height - 16)];
 }
 
 /** The line of sight through a point of the canvas. */

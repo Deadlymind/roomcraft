@@ -20,7 +20,7 @@ export function blocks(item: Item, opening: Opening, room: Plan): boolean {
 }
 
 /** Whether a piece is in the way of a window that opens into the room. */
-export function stopsWindow(item: Item, opening: Opening, room: Plan): boolean {
+function stopsWindow(item: Item, opening: Opening, room: Plan): boolean {
   if (opening.kind !== "Window" || roleOf(item.kind) === "flat" || item.h <= opening.sill + 2) return false;
   // Plants and lamps are moved aside in a moment; furniture is not.
   if (item.kind === "Plant" || item.kind === "Floor lamp") return false;

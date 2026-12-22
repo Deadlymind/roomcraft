@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { kinds } from "@/room/catalog";
-import { catalog } from "@/room/catalog";
+import { catalog, kinds } from "@/room/catalog";
+import type { Point } from "@/room/geometry";
 import { piece, type Plan, planOf, rectOf, sides } from "@/room/plan";
 import { sample, sampleNames } from "@/room/samples";
 import { insideCamera, onLevel, orbitCamera, project, sectionCamera, startOrbit } from "./camera";
 import { partsOf } from "./furniture";
 import { cross, dot, invert, multiply, sub, transform, type Vec } from "./mat";
-import { alongAt, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
-import { build, type Mesh, rgb, stride } from "./shapes";
+import { alongAt, labelSpot, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
+import { build, type Mesh, rgb, stride, surface } from "./shapes";
 import { buildCeiling, buildShell } from "./shell";
 import { edgesOf, solidity } from "./veil";
 import { ahead, enter, look, step } from "./walker";
@@ -174,6 +174,28 @@ describe("taking hold of things in the picture", () => {
   });
 });
 
+describe("the width of a way", () => {
+  const camera = orbitCamera(lounge, startOrbit(lounge), 1000, 600);
+  const area: Point[] = [[300, 200], [340, 200], [340, 260], [300, 260]];
+  const way = { from: [300, 230] as Point, to: [340, 230] as Point, area };
+
+  it("stands in the middle of a wide way, and below the red mark of a narrow one", () => {
+    const [mx, my] = project(camera, [320, 230, 3]);
+    const wide = labelSpot({ ...way, narrow: false }, camera);
+    expect(Math.hypot((wide?.[0] ?? 0) - mx, (wide?.[1] ?? 0) - my)).toBeLessThan(3);
+    const spot = labelSpot({ ...way, narrow: true }, camera);
+    expect(spot).not.toBeNull();
+    // Half a line of text below the edge that is nearest to the viewer
+    const low = area.map(([x, y]) => project(camera, [x, y, 3])[1]).sort((a, b) => b - a);
+    expect(spot?.[1]).toBeGreaterThan((low[0] + low[1]) / 2 + 12);
+    expect(Math.abs((spot?.[0] ?? 0) - mx)).toBeLessThan(40);
+  });
+
+  it("is left out when the way is out of the picture", () => {
+    expect(labelSpot({ from: [9000, 9000], to: [9040, 9000], area, narrow: false }, camera)).toBeNull();
+  });
+});
+
 describe("tall furniture in front of the room", () => {
   const empty = planOf(sample("Empty"));
   const at = (x: number, y: number, kind: "Wardrobe" | "Sofa" | "Plant" = "Wardrobe") => piece(kind, 1, x, y);
@@ -215,6 +237,18 @@ describe("the walls", () => {
     expect(Math.min(...upper.map(({ at }) => at[2]))).toBeLessThan(0);
     const above = buildCeiling(lounge);
     expect(Math.max(...Array.from({ length: above.corners }, (_, i) => corner(above, i).at[2]))).toBeLessThan(lounge.h);
+  });
+
+  it("show their dark cut from outside, and hide it from whoever stands inside", () => {
+    const colors = { cut: rgb("#14392f"), frame: rgb("#1f5b49"), trim: rgb("#fbf3ec") };
+    /** How many corners above the floor belong to a cut. */
+    const cuts = (inside: boolean): number => {
+      const mesh = buildShell(lounge, colors, inside);
+      const kinds = new Uint8Array(mesh.data);
+      return Array.from({ length: mesh.corners }, (_, i) => corner(mesh, i).at[2] > 0.5 && kinds[i * stride + 19] === surface.cut).filter(Boolean).length;
+    };
+    expect(cuts(false)).toBeGreaterThan(20);
+    expect(cuts(true)).toBe(0);
   });
 });
 

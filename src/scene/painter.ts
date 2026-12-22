@@ -36,7 +36,7 @@ type Program = { program: WebGLProgram; shaders: WebGLShader[]; at: (name: strin
 /** Everything that decides how a plan looks from above, apart from the light. */
 const layoutKey = (plan: Plan): string => `${plan.w} ${plan.d} ${plan.h} ${plan.items.map((one) => [one.kind, one.x, one.y, one.w, one.d, one.h, one.angle].join()).join(";")}`;
 const meshKey = (item: Item, h: number): string => [item.kind, item.w, item.d, item.h, item.color, item.kind === "Hanging lamp" ? h : 0].join();
-const shellKey = (room: Shell, colors: ShellColors): string => JSON.stringify([room.w, room.d, room.h, room.floor, room.wall, room.openings, colors]);
+const shellKey = (room: Shell, colors: ShellColors, inside: boolean): string => JSON.stringify([room.w, room.d, room.h, room.floor, room.wall, room.openings, colors, inside]);
 
 /** Lamps would throw the shadow of their own shade over everything. */
 const shades = (item: Item): boolean => item.kind !== "Floor lamp" && item.kind !== "Hanging lamp";
@@ -331,9 +331,10 @@ export class Painter {
       gl.uniform2fv(at("uBulbB"), packed.bulbB);
     }
 
+    const inside = camera.cuts.every((cut) => cut >= plan.h);
     this.draw(
       main,
-      this.load(shellKey(plan, colors), () => buildShell(plan, colors)),
+      this.load(shellKey(plan, colors, inside), () => buildShell(plan, colors, inside)),
     );
     if (camera.ceiling)
       this.draw(

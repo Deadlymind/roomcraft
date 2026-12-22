@@ -60,7 +60,7 @@
   min-width: 0;
 }
 
-/* Four hours of one morning on a white wall */
+/* One room at four hours of a morning, on a white wall */
 .morning {
   padding: clamp(48px, 7vw, 100px) var(--pad);
   background: var(--sheet);
@@ -83,13 +83,34 @@
   gap: 24px clamp(14px, 2vw, 32px);
   margin-block-start: clamp(28px, 4vw, 56px);
 }
-.morning-hours span {
+.morning-hours li {
+  text-align: center;
+}
+.morning-room {
+  position: relative;
+  aspect-ratio: 12 / 11;
+}
+.morning-room .room-picture {
+  position: absolute;
+  inset: 0;
+}
+.morning-room:has([data-painted]):not(:has(.no-picture)) .guide-plan {
+  visibility: hidden;
+}
+.morning-room .no-picture {
+  display: none;
+}
+.morning-hours strong {
   display: block;
-  margin-block-start: 8px;
-  font-size: 22px;
+  margin-block: 12px 2px;
+  font-size: 24px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+}
+.morning-hours p {
+  max-width: 13em;
+  margin-inline: auto;
+  text-wrap: balance;
 }
 
 .limits,

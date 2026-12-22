@@ -2,7 +2,7 @@
 import { locale, rtl } from "@/i18n";
 
 /** The typefaces of the page by their real names, which the font loader makes up. */
-export const family = (): string => getComputedStyle(document.body).fontFamily;
+const family = (): string => getComputedStyle(document.body).fontFamily;
 
 /** Waits until the letters of these texts are there. Without that a picture would show another typeface. */
 export async function lettersFor(texts: readonly string[]): Promise<void> {
@@ -15,7 +15,7 @@ export function set(context: CanvasRenderingContext2D, size: number, bold = fals
   context.direction = rtl() ? "rtl" : "ltr";
 }
 
-export type Tile = { /** Width, height and the distance from the top to the baseline, for a letter size of 1. */ width: number; height: number; baseline: number; png: Blob };
+type Tile = { /** Width, height and the distance from the top to the baseline, for a letter size of 1. */ width: number; height: number; baseline: number; png: Blob };
 
 /** A line of text as a picture, for scripts that the letters of a PDF don't cover. */
 export async function tileOf(text: string, bold: boolean, color: string): Promise<Tile> {

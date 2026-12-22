@@ -22,7 +22,7 @@ const firstTime = 950;
 export type RoomState = ReturnType<typeof useRoom>;
 
 /** Counts the rooms that were opened, so that the view can follow. */
-export type Visit = { count: number; /** Come in through the door instead of looking from outside. */ inside: boolean };
+type Visit = { count: number; /** Come in through the door instead of looking from outside. */ inside: boolean };
 
 export function useRoom() {
   const locale = useLocale();

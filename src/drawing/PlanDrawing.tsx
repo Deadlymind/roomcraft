@@ -167,7 +167,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
       {ways
         .filter((one) => one.narrow)
         .map((one) => (
-          <path key={one.key} d={path(one.area)} fill={`url(#${id}hatch)`} className="plan-mark" />
+          <path key={one.key} d={path(one.area)} fill={`url(#${id}hatch)`} />
         ))}
       <path className="plan-walls" d={wallPath(plan)} />
       {plan.openings.map((opening) => (

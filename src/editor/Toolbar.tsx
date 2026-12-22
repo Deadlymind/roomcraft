@@ -125,7 +125,7 @@ export function Toolbar({ room, files, comparing, onCompare, onRooms }: Props) {
       <button type="button" className="icon-button" onClick={history.redo} disabled={!history.canRedo} aria-label={t("Redo")} title={t("Redo")}>
         <Redo2 {...look} />
       </button>
-      <button type="button" className="btn quiet link-button" onClick={files.link}>
+      <button type="button" className="btn quiet" onClick={files.link}>
         <Link {...look} />
         <span>Copy link</span>
       </button>

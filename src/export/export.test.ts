@@ -113,8 +113,9 @@ describe("names on the plan", () => {
     // Nothing is left of it, or the letters would be too small.
     expect(labelOf("Desk", desk, [piece("Wardrobe", 3, 0, 0, 0, { w: 160, d: 80 })], 12, 5)).toBeNull();
     expect(labelOf("Chest of drawers", { ...desk, w: 40, d: 40 }, [], 12, 5)).toBeNull();
-    // Upright pieces have their name along them, and a lamp above is only an outline.
-    expect(labelOf("Wardrobe", { ...desk, w: 30, d: 150 }, [], 12, 6)).toMatchObject({ x: 15, y: 75, turn: -90 });
+    // Upright pieces have their name along them where that makes it much larger, and a lamp above is only an outline.
+    expect(labelOf("Wardrobe", { ...desk, w: 30, d: 150 }, [], 12, 5)).toMatchObject({ x: 15, y: 75, turn: -90 });
+    expect(labelOf("Wardrobe", { ...desk, w: 60, d: 150 }, [], 12, 5)).toMatchObject({ x: 30, y: 75, turn: 0 });
     expect(labelOf("Desk", desk, [piece("Hanging lamp", 4, 0, 0, 0, { w: 160, d: 80 })], 12, 5)).not.toBeNull();
   });
 

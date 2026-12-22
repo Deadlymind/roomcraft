@@ -18,7 +18,7 @@ import type { RoomState } from "./useRoom";
 
 const icon = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
 /** "Table is in the sun from 9:00 to 10:20". */
-export const spansText = (spans: readonly Span[]): string => together(spans.map(([from, until]) => t("{from} to {until}", { from: clock(from), until: clock(until) })));
+const spansText = (spans: readonly Span[]): string => together(spans.map(([from, until]) => t("{from} to {until}", { from: clock(from), until: clock(until) })));
 
 function Position({ item, room }: { item: Item; room: RoomState }) {
   useLocale();
@@ -49,7 +49,7 @@ function ItemPanel({ item, room, spans, onSun }: { item: Item; room: RoomState; 
   const colors = useMemo(() => paintsFor(item.kind), [item.kind]);
   return (
     <>
-      <label className="field name-field">
+      <label className="field">
         <span>Name</span>
         <input
           type="text"

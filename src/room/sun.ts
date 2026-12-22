@@ -21,7 +21,7 @@ function season(day: number): { tilt: number; late: number } {
 }
 
 /** A year of 365 days, so that day 60 is always 1 March. */
-export const plainYear = (now = new Date()): number => {
+const plainYear = (now = new Date()): number => {
   const year = now.getFullYear();
   return new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? year + 1 : year;
 };
@@ -49,7 +49,7 @@ export function offsetOf(zone: string, day: number, year = plainYear()): number 
 }
 
 /** What to add to a clock to get the time of the sun, whose noon is when it stands highest. */
-export function sunShift({ place, day }: Sky, year = plainYear()): number {
+function sunShift({ place, day }: Sky, year = plainYear()): number {
   return place.zone ? 4 * place.lon + season(day).late - offsetOf(place.zone, day, year) : 0;
 }
 

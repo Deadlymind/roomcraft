@@ -85,6 +85,8 @@ async function barriers(page: Page): Promise<string[]> {
 }
 
 test.describe("on the home page", () => {
+  // These run first, when four browsers start at once and paint large rooms without a graphics card.
+  test.describe.configure({ timeout: 150_000 });
   const open = (page: Page) => page.getByRole("link", { name: "Open this room in the editor" });
   /** The page lets the sun move once when it opens. After that it stands still. */
   async function arrive(page: Page): Promise<void> {
@@ -268,6 +270,14 @@ test.describe("in the editor", () => {
     expect(Number(await number(page, "To the upper wall").inputValue())).toBeGreaterThan(335);
     await snap(page, "app-door-dragged");
     await number(page, "To the upper wall").fill("335");
+    // An armchair in the quarter circle is only in the way of a door that opens into the room.
+    await inRoom(page, 6).focus();
+    await number(page, "To the upper wall").fill("176");
+    await inRoom(page, 4).focus();
+    await number(page, "To the left wall").fill("66");
+    await number(page, "To the upper wall").fill("340");
+    await expect(note).toContainText("Armchair stands in the way of a door.");
+    await door.focus();
     await panel(page).getByRole("radio", { name: "Outwards" }).check();
     await expect(note).not.toContainText("in the way of a door");
   });
@@ -521,6 +531,9 @@ test.describe("when something goes wrong", () => {
     await expect(number(page, "To the left wall")).toHaveValue("297");
     const { bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     expect((await PDFDocument.load(new Uint8Array(bytes))).getPageCount()).toBe(1);
+    await page.goto("/guide/");
+    await page.locator(".morning-hours").scrollIntoViewIfNeeded();
+    await expect(page.locator(".morning-room .guide-plan").first()).toBeVisible();
   });
 });
 
@@ -622,6 +635,11 @@ test.describe("on the other pages", () => {
     await page.getByRole("slider", { name: "Depth of the wardrobe" }).focus();
     await press(page, "ArrowLeft", 20);
     await expect(found).toHaveText("65 cm are left beside the bed. That is enough.");
+    // Further down the light crosses the same room, and the plans below give way to the pictures.
+    await page.locator(".morning-hours").scrollIntoViewIfNeeded();
+    await expect(page.locator(".morning-room canvas[data-painted]")).toHaveCount(4);
+    await expect(page.locator(".morning-room .guide-plan").first()).toBeHidden();
+    await snap(page, "app-guide-morning");
   });
 
   test("an address that does not exist leads back to the editor", async ({ page }) => {

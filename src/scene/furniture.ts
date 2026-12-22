@@ -155,7 +155,9 @@ const parts: Record<Kind, (size: Size) => Part[]> = {
   Rug: ({ w, d, h }) => {
     const edge = Math.min(14, w * 0.09, d * 0.09);
     const top = Math.min(h, 3);
-    return [box(0, 0, 0, w, d, top * 0.7, "main"), box(edge, edge, 0, w - edge * 2, d - edge * 2, top * 0.8, "deep"), box(edge + 2, edge + 2, 0, w - edge * 2 - 4, d - edge * 2 - 4, top * 0.9, "main"), box(edge * 2.1, edge * 2.1, 0, w - edge * 4.2, d - edge * 4.2, top, "pale")];
+    // The pattern lies only a hair higher every time. Real steps would be dotted lines from afar.
+    const hair = 0.05;
+    return [box(0, 0, 0, w, d, top - 3 * hair, "main"), box(edge, edge, 0, w - edge * 2, d - edge * 2, top - 2 * hair, "deep"), box(edge + 2, edge + 2, 0, w - edge * 2 - 4, d - edge * 2 - 4, top - hair, "main"), box(edge * 2.1, edge * 2.1, 0, w - edge * 4.2, d - edge * 4.2, top, "pale")];
   },
   "Dining table": (s) => [...legs(s, s.h - 3, 8, "main", 3, 1.5), slab(0, 0, s.h - 3.6, s.w, s.d, 3.6, "main", 1.6), box(10, 10, s.h - 10, s.w - 20, s.d - 20, 6.4, "deep"), lathe(s.w * 0.5, s.d * 0.5, [[0, s.h], [7, s.h], [13, s.h + 7], [12, s.h + 7], [5, s.h + 1.5], [0, s.h + 1.5]], "clay", { soft: true })],
   "Round table": ({ w, d, h }) => {

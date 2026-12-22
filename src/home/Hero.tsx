@@ -18,6 +18,7 @@ import { wallBrightness } from "@/scene/light";
 import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
 import { colorsFor } from "@/scene/theme";
+import { WayLabels } from "@/scene/WayLabels";
 import { useLocale } from "@/use-locale";
 import { heroCamera } from "./heroCamera";
 import { Sketch } from "./Sketch";
@@ -147,16 +148,7 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
         <Sketch room={doc.shell} tall />
         <RoomPicture picture={picture} onBroken={() => setFlat(true)} />
         {camera && !flat && <Handles plan={furniture} camera={camera} chosen={chosen} hold={hold} label={t("Room with furniture to move")} describedBy="hero-help" />}
-        {camera &&
-          !flat &&
-          narrow.slice(0, 3).map((one) => {
-            const [x, y] = project(camera, [(one.from[0] + one.to[0]) / 2, (one.from[1] + one.to[1]) / 2, 4]);
-            return (
-              <span key={one.key} className="mark-label" style={{ left: Math.min(camera.width - 40, Math.max(40, x)), top: y }} data-user-content="">
-                {t("{size} cm", { size: whole(one.width) })}
-              </span>
-            );
-          })}
+        {camera && !flat && <WayLabels ways={narrow.slice(0, 3)} camera={camera} />}
         {handle && !flat && !touched && (
           <span className="hero-grip" style={{ left: handle[0], top: handle[1] }} aria-hidden="true">
             <Move size={20} strokeWidth={1.75} />

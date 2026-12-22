@@ -6,9 +6,9 @@ export const mostWindows = 8;
 export const mostPatches = 6;
 export const mostBulbs = 6;
 /** Heights at which the cavity map is computed. */
-export const levels = [0, 12, 30, 48, 75, 105, 150, 205] as const;
+const levels = [0, 12, 30, 48, 75, 105, 150, 205] as const;
 /** What the height map counts as full. */
-export const heightRange = 400;
+const heightRange = 400;
 
 const place = /* glsl */ `
 layout(location=0) in vec3 aPos;

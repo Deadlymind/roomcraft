@@ -256,7 +256,7 @@
 }
 .stage.inside .stage-hint {
   inset-inline: 14px auto;
-  max-width: 290px;
+  max-width: min(56%, 440px);
   padding: 8px 12px;
   background: var(--ground);
   color: var(--ink);
@@ -297,9 +297,6 @@
   z-index: 30;
   pointer-events: none;
   transform: translate(-50%, -86%);
-}
-.mark-label.wide {
-  background: #1f5b49;
 }
 
 /* Two layouts side by side */
@@ -1604,6 +1601,7 @@
   .stage.inside .stage-hint {
     inset-block: 56px auto;
     inset-inline: 6px auto;
+    max-width: calc(100% - 12px);
   }
   .steps {
     inset-block-end: 4px;

@@ -26,7 +26,7 @@ export function wallPath(room: Shell): string {
     .join("");
 }
 
-export type OpeningPaths = {
+type OpeningPaths = {
   /** The hole in the wall. */
   gap: string;
   lines: string;
