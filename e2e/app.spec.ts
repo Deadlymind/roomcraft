@@ -1104,6 +1104,21 @@ for (const [name, width, height] of [
     expect(await beyond(), "a door").toBeLessThan(2);
   });
 
+test("the print command of the browser brings the room and its plan onto one sheet, without the controls", async ({ page }) => {
+  await openEditor(page);
+  // The margins that a browser suggests
+  const edge = "10mm";
+  for (const format of ["A4", "Letter"]) {
+    const sheets = (await page.pdf({ format, margin: { top: edge, right: edge, bottom: edge, left: edge } })).toString("latin1").match(/\/Type\s*\/Page\b/g);
+    expect(sheets, format).toHaveLength(1);
+  }
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".stage .room-picture")).toBeVisible();
+  await expect(page.locator(".second .plan")).toBeVisible();
+  await expect(page.locator(".bar-title")).toHaveValue("Lounge");
+  for (const control of [".skip", ".head nav", ".stage-tools", ".sill", ".frieze", ".panel", ".foot"]) await expect(page.locator(control).first()).toBeHidden();
+});
+
 test("on a slow computer the first picture is sharp before those further down are painted", async ({ page }) => {
   // How sharp the large picture is, in percent, whenever another one has been painted
   await page.addInitScript(() => {

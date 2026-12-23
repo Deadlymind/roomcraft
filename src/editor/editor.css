@@ -1720,3 +1720,46 @@
     font-size: 15px;
   }
 }
+/*
+  The print command of the browser: the name of the room, the large view and the small one below it, on one sheet
+  of A4 or Letter. A drawing to scale comes from the PDF.
+*/
+@media print {
+  .studio,
+  .studio .side {
+    display: block;
+    height: auto;
+    min-height: 0;
+    border: 0;
+  }
+  .bar {
+    border: 0;
+  }
+  .bar > :not(.bar-title),
+  .stage-look,
+  .stage-tools,
+  .stage-hint,
+  .sill,
+  .frieze,
+  .side > :not(.second),
+  .second .swap,
+  .half-buttons {
+    display: none !important;
+  }
+  .studio :is(.stage, .second) {
+    width: 100%;
+    height: 105mm;
+    border: 0;
+    break-inside: avoid;
+  }
+  .studio .compare {
+    height: 215mm;
+  }
+  .studio :is(.stage, .second) .plan-view {
+    padding: 8px;
+  }
+  .studio :is(.stage, .second) .plan {
+    width: 100%;
+    height: 100%;
+  }
+}

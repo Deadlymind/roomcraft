@@ -285,6 +285,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .skip:focus {
   transform: none;
 }
+/* On paper there is nothing to press. */
+@media print {
+  .skip,
+  .head > :not(.mark),
+  .foot {
+    display: none !important;
+  }
+}
 .head {
   display: flex;
   align-items: center;

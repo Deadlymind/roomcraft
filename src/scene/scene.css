@@ -90,3 +90,13 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+/* A sheet of paper has another shape than the window. A picture keeps its own, and what lies over it, pixel by pixel, stays away. */
+@media print {
+  .room-picture {
+    object-fit: contain;
+  }
+  .handles,
+  .mark-label {
+    display: none;
+  }
+}

@@ -498,3 +498,14 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .hero .hero-words.he
     padding: 8px 8px 0;
   }
 }
+@media print {
+  .hero-stage .room-picture {
+    object-fit: cover;
+  }
+  .sun-rail,
+  .hero-grip,
+  .hero-foot,
+  .hero-words .btn {
+    display: none !important;
+  }
+}
