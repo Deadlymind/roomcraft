@@ -146,7 +146,8 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   cell(first, content.barText(bar), { x: barX, w: bar * cm }, { from: 0, w: bar * cm, end: true }, foot - 27, 8.5, { color: muted });
   cell(first, content.scaleText(scale), whole, { from: space.w - scaled, w: scaled, end: true }, foot - 40, 8.5, { color: muted });
 
-  const arrow = { x: across(space.w - scaled - 34, 0), y: foot - 22 };
+  // So low that its letter stays clear of the line above when north is at the top.
+  const arrow = { x: across(space.w - scaled - 34, 0), y: foot - 29 };
   first.drawCircle({ ...arrow, size: 14, borderColor: color(ink), borderWidth: 0.8, color: color("#ffffff") });
   first.drawSvgPath("M0 -13L4.6 6L0 3L-4.6 6z", { ...arrow, rotate: degrees(-content.north.turn), color: color(ink) });
   const north = (content.north.turn * Math.PI) / 180;

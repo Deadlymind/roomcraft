@@ -322,6 +322,23 @@ describe("names on the plan", () => {
     expect(written(false)).toEqual(["Kitchen units"]);
   });
 
+  it("are left to the list on small pieces full of lines", () => {
+    const written = (numbers: boolean) => planSheet(planOf(sample("Bathroom")), { unit: 1.76, numbers }).marks.flatMap((one) => (one.type === "text" && /Toilet|Washbasin|Bath/.test(one.text) ? [one.text] : []));
+    expect(written(true)).toEqual(["1 Bath"]);
+    expect(written(false).sort()).toEqual(["Bath", "Toilet", "Washbasin"]);
+  });
+
+  it("stand beside the circle of a hanging lamp, not on it", () => {
+    for (const name of ["Kitchen", "Bedroom"] as const) {
+      const room = planOf(sample(name));
+      const lamp = room.items.find((one) => one.kind === "Hanging lamp");
+      const number = planSheet(room, { unit: 1.76, numbers: true }).marks.find((one) => one.type === "text" && one.text === String(lamp && positions(room.items).get(lamp.id)));
+      if (!lamp || number?.type !== "text") throw new Error("no lamp");
+      // The corner of the number that is nearest to the lamp
+      expect(Math.hypot(number.x - number.size * 0.28 - lamp.x - lamp.w / 2, number.y - lamp.y - lamp.d / 2), name).toBeGreaterThan(lamp.w / 2);
+    }
+  });
+
   it("never lie under another piece in the rooms to start with", () => {
     for (const name of sampleNames) {
       const pile = stacked(planOf(sample(name)).items);

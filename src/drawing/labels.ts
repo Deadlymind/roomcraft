@@ -19,6 +19,8 @@ export const labelSize = (name: string, w: number, d: number): number => Math.mi
 type Label = { /** The middle of the text. */ x: number; y: number; size: number; /** Along an upright piece a name is read from the right. */ turn: 0 | -90 };
 
 const steps = 8;
+/** Centimetres between a name and a sink, a tap or the keys of a piano, where there is room for them. */
+const air = 3;
 
 /** The details of a piece as it stands in the room. */
 function detailsIn(item: Item, own: Rect): Rect[] {
@@ -45,6 +47,7 @@ export function labelOf(text: string, item: Item, above: readonly Item[], most: 
   const flat = { turn: 0, size: Math.min(most, labelSize(text, own.w, own.d)) } as const;
   const upright = { turn: -90, size: Math.min(most, labelSize(text, own.d, own.w)) } as const;
   const details = detailsIn(item, own);
+  const around = details.map(({ x, y, w, d }) => ({ x: x - air, y: y - air, w: w + 2 * air, d: d + 2 * air }));
   const place = (turn: 0 | -90, size: number, clear: readonly Rect[]): Label | null => {
     const long = lengthOf(text) * size;
     const [w, d] = turn ? [size * 1.2, long] : [long, size * 1.2];
@@ -69,7 +72,7 @@ export function labelOf(text: string, item: Item, above: readonly Item[], most: 
   // Level names are easier to read, so only much larger letters are a reason to turn one.
   for (const { turn, size } of upright.size > flat.size * 1.4 ? [upright, flat] : [flat, upright]) {
     if (size < least) continue;
-    const best = place(turn, size, details) ?? (details.length ? (place(turn, Math.max(least, size * 0.8), details) ?? (clean ? null : (place(turn, least, details) ?? place(turn, size, [])))) : null);
+    const best = place(turn, size, around) ?? place(turn, size, details) ?? (details.length ? (place(turn, Math.max(least, size * 0.8), details) ?? (clean ? null : (place(turn, least, details) ?? place(turn, size, [])))) : null);
     if (best) return best;
   }
   return null;

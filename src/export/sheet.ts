@@ -6,6 +6,7 @@ import { isNamed, nameOf, stacked } from "@/drawing/names";
 import { ellipse, planSymbol } from "@/drawing/symbols";
 import { mark as numberOf, whole } from "@/drawing/units";
 import { isTight, measure, openingPaths, outline, wallPath } from "@/drawing/walls";
+import type { Kind } from "@/room/catalog";
 import type { Point, Rect } from "@/room/geometry";
 import { listOf } from "@/room/list";
 import { lengthOf } from "@/room/openings";
@@ -60,6 +61,9 @@ export function listColumns(space: { w: number; h: number }, drawn: { w: number;
   return w < least ? [] : Array.from({ length: many }, (_, index) => ({ from: index * (w + gap), down, w, lines: Math.max(1, Math.ceil(count / many)) }));
 }
 
+/** Small pieces full of lines, on which a name is hard to read. */
+const crowded: ReadonlySet<Kind> = new Set(["Plant", "Toilet", "Washbasin"]);
+
 export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: Options): Sheet {
   const marks: Mark[] = [];
   const path = (d: string, look: Omit<Extract<Mark, { type: "path" }>, "type" | "d">) => marks.push({ type: "path", d, ...look });
@@ -103,16 +107,18 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
       marks.push({ type: "text", text, x: x - Math.sin(a) * size * 0.34, y: y + Math.cos(a) * size * 0.34, size, turn, color: ink, bold: numbers });
     };
     if (lamp) {
-      // Something usually stands under a lamp, so its number goes to the edge.
-      if (number) write(whole(number), item.x + w * 0.86, item.y + d * 0.1, 8 * unit);
+      // Something usually stands under a lamp, so its number goes beside the circle.
+      if (number) {
+        const text = whole(number);
+        write(text, mx + (w / 2 + 1.5 * unit) * Math.SQRT1_2 + text.length * 2.3 * unit, my - (d / 2 + 1.5 * unit) * Math.SQRT1_2 - 2.9 * unit, 8 * unit);
+      }
       continue;
     }
     if ((numbers && !number) || item.kind === "Wall block") continue;
     const above = pile.slice(index + 1);
     const full = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
-    const plant = item.kind === "Plant";
     // With a list beside the drawing a number alone says enough, so no name has to cross a sink.
-    const place = isNamed(item) && !(plant && number) ? labelOf(full, item, above, 9 * unit, 5.4 * unit, Boolean(number)) : null;
+    const place = isNamed(item) && !(number && crowded.has(item.kind)) ? labelOf(full, item, above, 9 * unit, 5.4 * unit, Boolean(number)) : null;
     if (place) {
       write(full, place.x, place.y, place.size, place.turn);
       continue;
@@ -120,7 +126,7 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     if (!number) continue;
     const spot = labelOf(whole(number), item, above, 9 * unit, 4 * unit) ?? { x: mx, y: my, size: Math.min(9 * unit, w * 0.8, d * 0.8) };
     // The leaves of a plant would cross its number.
-    if (plant) path(ellipse(spot.x, spot.y, spot.size * 0.8, spot.size * 0.8), { fill: paper });
+    if (item.kind === "Plant") path(ellipse(spot.x, spot.y, spot.size * 0.8, spot.size * 0.8), { fill: paper });
     write(whole(number), spot.x, spot.y, spot.size);
   }
 
