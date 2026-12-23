@@ -882,6 +882,34 @@ test.describe("on a phone", () => {
     await expect(inRoom(page, 4)).toHaveCount(0);
   });
 
+  for (const [lang, width, height] of [
+    ["ar", 390, 844],
+    ["en", 667, 375],
+    ["hi", 844, 390],
+  ] as const)
+    test(`a finger gets to every button of the large view, in ${lang} on ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openEditor(page, `/editor/?lang=${lang}`);
+      const views = page.locator(".views input");
+      const buttons = page.locator(".views label, .stage-look > button, .tools:not([aria-hidden]) button, .steps button");
+      const covered = () =>
+        buttons.evaluateAll((all) =>
+          all
+            .filter((one) => {
+              const { left, top, width, height } = one.getBoundingClientRect();
+              return [6, height - 6].some((down) => !one.contains(document.elementFromPoint(left + width / 2, top + down)));
+            })
+            .map((one) => one.textContent || one.getAttribute("aria-label")),
+        );
+      // The room, the plan, and the room from inside, each with a piece selected
+      for (const [at, count] of [9, 8, 13].entries()) {
+        await views.nth(at).tap();
+        await expect(buttons).toHaveCount(count);
+        expect(await covered()).toEqual([]);
+      }
+      await snap(page, `app-inside-${lang}-${width}x${height}`);
+    });
+
   test("two layouts stand side by side on a small screen as well", async ({ page }) => {
     await openEditor(page);
     await openTab(page, "Room");
@@ -890,6 +918,12 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("region", { name: "Layout B" }).locator("canvas[data-painted]")).toBeAttached();
     expect(await overflow(page)).toEqual([]);
     await snap(page, "app-phone-compare");
+    // One below the other here, but held sideways beside each other, with enough height for the pictures.
+    await page.setViewportSize({ width: 667, height: 375 });
+    const [a, b] = await Promise.all([0, 1].map((at) => page.locator(".half-view").nth(at).boundingBox()));
+    expect(b?.y).toBe(a?.y);
+    expect(b?.height).toBeGreaterThan(220);
+    expect(await overflow(page)).toEqual([]);
   });
 });
 

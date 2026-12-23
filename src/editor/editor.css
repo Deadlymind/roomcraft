@@ -286,6 +286,10 @@
   border: 1.5px solid var(--ink);
   background: var(--ground);
 }
+/* The arrows run from left to right in every language. The corner they stand in changes sides like all the others. */
+[dir="rtl"] .steps {
+  inset-inline: 14px auto;
+}
 @container stage (max-width: 880px) {
   .stage > .room-view {
     --free: 12px calc(var(--tools, 70px) + 10px);
@@ -305,6 +309,66 @@
     min-height: 50px;
     padding-inline: 4px;
     font-size: 15px;
+  }
+}
+@media (min-width: 620px) {
+  /* In a low view the corners belong to the buttons. What one needs for walking stands in the middle. */
+  @container stage (max-height: 400px) {
+    .stage.inside .stage-hint {
+      inset: 12px calc(var(--tools, 80px) + 24px) auto;
+      width: fit-content;
+      max-width: none;
+      margin-inline: auto;
+      padding: 6px 12px;
+      text-align: center;
+    }
+    .stage > .steps {
+      inset-inline: 0;
+      width: max-content;
+      margin-inline: auto;
+    }
+  }
+  /* A phone held sideways: the buttons stand in two columns on either side, so that a finger gets to all of them. */
+  @container stage (max-height: 330px) {
+    .stage-look,
+    .stage-tools {
+      inset-block-start: 8px;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+      pointer-events: none;
+    }
+    .stage-look > *,
+    .stage-tools > .tools {
+      pointer-events: auto;
+    }
+    .stage-tools > .tools {
+      grid-area: 1 / 2;
+    }
+    .stage-tools > :is(.piece-tools, .tool-widths) {
+      grid-area: 1 / 1;
+    }
+    .tool-widths {
+      margin-block-start: 0;
+    }
+    .tool,
+    .stage .views label > span {
+      gap: 1px;
+      min-height: 48px;
+      padding-block: 2px;
+    }
+    /* Beside the outer column, or beside both when the inner one is there */
+    .stage-hint {
+      inset-inline-end: calc(var(--tools, 150px) / 2 + 18px);
+      max-width: min(200px, calc(50cqw - 200px));
+      font-size: 15px;
+      line-height: 1.2;
+    }
+    .stage-tools:has(.piece-tools) ~ .stage-hint {
+      inset-inline-end: calc(var(--tools, 150px) + 18px);
+    }
+    .stage.inside .stage-hint {
+      inset: 8px calc(var(--tools, 150px) + 18px) auto;
+    }
   }
 }
 .ghost {
@@ -1542,6 +1606,19 @@
     padding-inline: 8px;
   }
 }
+/* In a window that is wider than high they stand beside each other here as well. */
+@media (min-width: 620px) and (max-width: 999px) and (orientation: landscape) {
+  .compare {
+    grid-template: minmax(0, 1fr) / 1fr 1fr;
+  }
+  .half + .half {
+    border-inline-start: 6px solid var(--cut);
+    border-block-start: 0;
+  }
+  .half dl > div {
+    display: block;
+  }
+}
 
 /* Where the furniture is a sheet, it stands in two rows instead of one long one, as soon as both can be seen. */
 @container furniture (min-height: 238px) {
@@ -1661,6 +1738,9 @@
   .steps {
     inset-block-end: 4px;
     inset-inline: 6px auto;
+  }
+  [dir="rtl"] .steps {
+    inset-inline: auto 6px;
   }
   .steps .icon-button {
     width: 42px;
