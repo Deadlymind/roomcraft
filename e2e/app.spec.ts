@@ -1002,6 +1002,7 @@ test.describe("work from the classic design", () => {
     await expect(inRoom(page, 1)).toHaveAccessibleName(/^Bed, 160 × 200 cm/);
     await inRoom(page, 1).focus();
     await number(page, "To the left wall").fill("60");
+    await expect(inRoom(page, 1)).toHaveAccessibleName(/60 cm from the left wall/);
     await expect(page.locator(".kept")).toContainText("Saved on this device");
     expect(await stored(page)).toBe(text);
     // After a reload the classic design writes the same room with its parts in another order. That is no news.
@@ -1090,34 +1091,40 @@ for (const [name, width, height] of [
     expect(await beyond(), "a door").toBeLessThan(2);
   });
 
-for (const lang of ["ru", "vi", "it", "de", "ar", "hi"])
-  test(`no name in the header is cut in two in ${lang}`, async ({ page }) => {
-    for (const address of ["/", "/editor/"]) {
-      await page.setViewportSize({ width: 1440, height: 800 });
-      await page.goto(`${address}?lang=${lang}`);
-      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
-      await settle(page);
-      for (const width of [1280, 1110, 1024, 1010, 960, 860]) {
-        await page.setViewportSize({ width, height: 800 });
-        // Names on two lines. The lines of a header are less than 40 pixels apart from top to bottom.
-        const torn = await page.locator(".head > .mark, .head > nav:not([popover]) a").evaluateAll((all) =>
-          (all as HTMLElement[]).flatMap((name) => {
-            const words = document.createRange();
-            words.selectNodeContents(name);
-            const lines = [...words.getClientRects()].filter((box) => box.width > 2);
-            const high = Math.max(...lines.map((box) => box.bottom)) - Math.min(...lines.map((box) => box.top));
-            return lines.length && high > 40 ? [`${name.innerText} ${Math.round(high)}`] : [];
-          }),
-        );
-        expect(torn, `${address} at ${width}`).toEqual([]);
-        // The pages are in the header, or behind its button.
-        await expect(page.locator(".head > nav:not([popover]), .head > .menu-button").filter({ visible: true }), `${address} at ${width}`).toHaveCount(1);
-      }
-      await page.locator(".menu-button").click();
-      await expect(page.locator(".menu a").filter({ visible: true })).toHaveCount(6);
-      await page.keyboard.press("Escape");
+test("no name in the header is cut in two, in any language", async ({ page }) => {
+  await page.goto("/faq/");
+  await settle(page);
+  const found: string[] = [];
+  const pages = page.locator(".head > nav:not([popover])");
+  const menu = page.locator(".head > .menu-button");
+  for (const lang of ["en", "ar", "bn", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "ur", "vi", "zh"]) {
+    await page.evaluate((one) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: one })), lang);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await page.waitForTimeout(120);
+    for (const width of [1280, 1110, 1024, 1010, 960, 860, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const torn = await page.locator(".head > .mark, .head > nav:not([popover]) a").evaluateAll((all) =>
+        (all as HTMLElement[]).flatMap((name) => {
+          const words = document.createRange();
+          words.selectNodeContents(name);
+          const lines = [...words.getClientRects()].filter((box) => box.width > 2);
+          // One line and the mark beside the name are less than 40 pixels high.
+          return lines.length && Math.max(...lines.map((box) => box.bottom)) - Math.min(...lines.map((box) => box.top)) > 40 ? [name.innerText] : [];
+        }),
+      );
+      const out = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (torn.length || out > 0) found.push(`${lang} ${width}: ${torn.join(", ")} ${out > 0 ? `${out} px too wide` : ""}`);
+      // The pages are in the header, or behind its button.
+      if ((await pages.isVisible()) === (await menu.isVisible())) found.push(`${lang} ${width}: pages and menu`);
     }
-  });
+  }
+  expect(found).toEqual([]);
+  await page.setViewportSize({ width: 1010, height: 800 });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("loadout-select", { detail: "ru" })));
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await menu.click();
+  await expect(page.locator(".menu").getByRole("link", { name: "Редактор" })).toBeVisible();
+});
 
 test("two layouts stay large on a small laptop", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });

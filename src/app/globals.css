@@ -306,10 +306,15 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   gap: 11px;
   min-height: 44px;
   margin-inline-end: auto;
+  font-family: var(--font);
   font-size: 23px;
   font-weight: 500;
   letter-spacing: -0.01em;
   text-decoration: none;
+}
+/* Links in the header may break in other languages (language.css). The name of the app may not. */
+html .head:has(.ld-lang) > .mark[href] {
+  white-space: nowrap;
 }
 .head > nav:not([popover]) {
   display: flex;
@@ -486,6 +491,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
   .head:has(.ld-lang) .ld-lang {
     min-width: 40px;
+  }
+  .head .mark {
+    gap: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

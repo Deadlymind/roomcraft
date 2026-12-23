@@ -5,6 +5,9 @@ import type { Item } from "@/room/plan";
 
 export const nameOf = (item: Pick<Item, "name" | "kind">): string => item.name || t(titleOf(item.kind));
 
+/** A lamp that hangs over a table would only cover its name, walls have none, and one sees what a plant is. */
+export const isNamed = ({ kind, name }: Pick<Item, "name" | "kind">): boolean => kind !== "Hanging lamp" && kind !== "Wall block" && (kind !== "Plant" || Boolean(name));
+
 /** The order in which pieces lie on top of each other. */
 export const stacked = (items: readonly Item[]): Item[] => {
   const level = (item: Item) => (item.kind === "Hanging lamp" ? 1e4 : roleOf(item.kind) === "flat" ? -1 : item.h);

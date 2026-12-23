@@ -14,7 +14,7 @@ import { type Around, around, type Measures } from "./around";
 import { Dimension } from "./Dimension";
 import type { Choice, Grip, Hold, Tape } from "./hold";
 import { labelOf } from "./labels";
-import { nameOf, stacked } from "./names";
+import { isNamed, nameOf, stacked } from "./names";
 import { Drawing } from "./pieces";
 import { tapeButton, tapeLength } from "./tape";
 import { length, mark, pieceSize, wayMark } from "./units";
@@ -24,9 +24,6 @@ import "./plan.css";
 const T = wallDepth;
 /** For parts of a drawing that would only be numbers without a meaning when read aloud. */
 const silent = { "aria-hidden": true } as const;
-
-/** A lamp that hangs over a table would only cover its name, walls have none, and one sees what a plant is. */
-const isNamed = ({ kind, name }: Item): boolean => kind !== "Hanging lamp" && kind !== "Wall block" && (kind !== "Plant" || Boolean(name));
 
 /** A door or a window with the way its leaves turn. */
 function OpeningMark({ opening, plan }: { opening: Opening; plan: Plan }) {

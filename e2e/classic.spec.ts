@@ -59,7 +59,8 @@ test("a room goes on in the other design, and each design keeps its own", async 
   await expect(page.getByLabel("Width (cm)")).toHaveValue("600");
   await expect(page.getByLabel("Selected piece").locator("option")).toHaveCount(11);
   await page.waitForTimeout(600);
-  expect(await draft(page)).toBe(first);
+  // It writes the same room again, with the parts of its last piece in another order.
+  expect(JSON.parse(await draft(page))).toEqual(made);
   await press(page, "classic");
   await expect(inRoom(page, "Bed, 140 × 210 cm")).toHaveCount(1);
   await page.waitForTimeout(1200);
@@ -156,6 +157,23 @@ test("a shared room opens in the new design, also from the classic one", async (
   await shows(beside, "classic");
   await friend.close();
   expect(faults).toEqual([]);
+});
+
+test("the names on the furniture buttons of the classic design are in one piece", async ({ page }) => {
+  await open(page, "/editor/", "classic");
+  const names = page.locator(".inventory button");
+  await expect(names).toHaveCount(16);
+  for (const width of [1470, 1440, 1300, 1024, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const torn = await names.evaluateAll((all) =>
+      all.flatMap((one) => {
+        const word = document.createRange();
+        word.selectNodeContents([...one.childNodes].find((part) => part.nodeType === Node.TEXT_NODE) ?? one);
+        return new Set([...word.getClientRects()].map((box) => Math.round(box.top))).size > 1 ? [one.textContent] : [];
+      }),
+    );
+    expect(torn, `at ${width}`).toEqual([]);
+  }
 });
 
 test("only the button that promises it deletes the room of the classic design", async ({ page }) => {

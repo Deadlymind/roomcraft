@@ -12,6 +12,7 @@ const pending = new Map<HTMLCanvasElement, Picture>();
 const rough = new Map<HTMLCanvasElement, Picture>();
 /** These stand still now, however short ago they moved. */
 const still = new Set<HTMLCanvasElement>();
+/** When the last picture of a canvas was ready. A slow device may have worked on it for longer than the pause between two pictures of a movement. */
 const lastPaint = new WeakMap<HTMLCanvasElement, number>();
 /** What each canvas shows, for the case that the browser throws the picture away. */
 const shown = new WeakMap<HTMLCanvasElement, Picture>();
@@ -34,7 +35,6 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
   const now = performance.now();
   const moving = !still.delete(canvas) && now - (lastPaint.get(canvas) ?? -1e4) < 400;
   pending.delete(canvas);
-  lastPaint.set(canvas, now);
   if (!brush) canvas.dispatchEvent(new Event("nopicture"));
   else if (!brush.paint(canvas, picture, density() * (moving ? quality : 1))) {
     // The graphics card was reset. The painter comes back with it, and then this picture is due again.
@@ -42,6 +42,7 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
     setTimeout(ask, 100);
     return;
   }
+  lastPaint.set(canvas, performance.now());
   if (moving && quality < 1) rough.set(canvas, picture);
   else rough.delete(canvas);
   // When the next frame is late, the picture was too large for this device. When it is very late, much too large.

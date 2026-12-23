@@ -37,6 +37,21 @@ describe("the drawing on paper", () => {
     for (const one of ["60", "150", "270"]) expect(texts).toContain(one);
   });
 
+  it("writes only the number on a plant, on a ground without leaves", () => {
+    const plant = plan.items.find((one) => one.kind === "Plant");
+    const number = String(plant && positions(plan.items).get(plant.id));
+    const at = marks.findIndex((one) => one.type === "text" && one.text === number);
+    expect(at).toBeGreaterThan(0);
+    expect(marks[at - 1]).toMatchObject({ type: "path", fill: "#ffffff" });
+    expect(texts.some((one) => /Plant/.test(one))).toBe(false);
+    // A name that somebody gave it stands in the list, and on a drawing without numbers, like on the screen.
+    const fig = { ...plan, items: plan.items.map((one) => (one.id === plant?.id ? { ...one, name: "Fig" } : one)) };
+    const written = (of: Plan, numbers: boolean) => planSheet(of, { unit: 1.76, numbers }).marks.flatMap((one) => (one.type === "text" ? [one.text] : []));
+    expect(written(fig, true).filter((one) => /Fig/.test(one))).toEqual([]);
+    expect(written(fig, false)).toContain("Fig");
+    expect(written(plan, false)).not.toContain("Plant");
+  });
+
   it("stays inside its frame", () => {
     for (const mark of marks)
       if (mark.type === "text") {

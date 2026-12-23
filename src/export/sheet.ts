@@ -2,8 +2,8 @@
 // drawn from this list, so they can't differ from each other.
 import { reachOut } from "@/drawing/around";
 import { labelOf } from "@/drawing/labels";
-import { nameOf, stacked } from "@/drawing/names";
-import { planSymbol } from "@/drawing/symbols";
+import { isNamed, nameOf, stacked } from "@/drawing/names";
+import { ellipse, planSymbol } from "@/drawing/symbols";
 import { mark as numberOf, whole } from "@/drawing/units";
 import { isTight, measure, openingPaths, outline, wallPath } from "@/drawing/walls";
 import type { Point, Rect } from "@/room/geometry";
@@ -110,13 +110,16 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     if ((numbers && !number) || item.kind === "Wall block") continue;
     const above = pile.slice(index + 1);
     const full = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
-    const place = labelOf(full, item, above, 9 * unit, 5.4 * unit);
+    const plant = item.kind === "Plant";
+    const place = isNamed(item) && !(plant && number) ? labelOf(full, item, above, 9 * unit, 5.4 * unit) : null;
     if (place) {
       write(full, place.x, place.y, place.size, place.turn);
       continue;
     }
     if (!number) continue;
     const spot = labelOf(whole(number), item, above, 9 * unit, 4 * unit) ?? { x: mx, y: my, size: Math.min(9 * unit, w * 0.8, d * 0.8) };
+    // The leaves of a plant would cross its number.
+    if (plant) path(ellipse(spot.x, spot.y, spot.size * 0.8, spot.size * 0.8), { fill: paper });
     write(whole(number), spot.x, spot.y, spot.size);
   }
 
