@@ -353,6 +353,10 @@
     gap: 5px;
     padding-inline: 5px;
   }
+  /* "Nightstand" was cut in two at 1440 px and some other widths. Now its plus sign moves closer to the edge instead. */
+  :lang(en) & .inventory button {
+    overflow-wrap: normal;
+  }
   & .inventory button:focus-visible {
     outline-offset: -1px;
   }
