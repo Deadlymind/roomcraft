@@ -9,6 +9,7 @@ import { sunny } from "@/room/catalog";
 import { byName, cityOf } from "@/room/places";
 import type { Plan, Sky } from "@/room/plan";
 import { dateOf, dayOf, daylight, type Sun, sunYear, today } from "@/room/sun";
+import { chooseCity } from "@/settings";
 import { useLocale } from "@/use-locale";
 import { NumberField, Slider } from "./fields";
 import type { RoomState } from "./useRoom";
@@ -78,7 +79,7 @@ function DaySlider({ day, onChange }: { day: number; onChange: (day: number) => 
         {t("Day: {day}", { day: calendarDay(day) })}
       </label>
       <input id={id} type="range" min={1} max={365} value={day} onChange={(event) => onChange(Number(event.currentTarget.value))} aria-valuetext={calendarDay(day)} />
-      <NumberField label={t("Day of the month")} quiet value={date.getUTCDate()} min={1} max={last} unit="" onChange={(value) => onChange(dayOf(month, value))} />
+      <NumberField label={t("Day of the month")} quiet value={date.getUTCDate()} min={1} max={last} onChange={(value) => onChange(dayOf(month, value))} />
     </div>
   );
 }
@@ -112,18 +113,21 @@ export function SunPanel({ room, sun, onTime }: { room: RoomState; sun: Sun; onT
       <label className="field">
         <span>Nearest city</span>
         <select
-          value={sky.place.zone}
+          value={cityOf(sky.place)}
           onChange={(event) => {
-            const zone = event.currentTarget.value;
-            const found = byName.find((one) => one.zone === zone);
-            if (found) change({ place: found });
+            const name = event.currentTarget.value;
+            const found = byName.find((one) => one.name === name);
+            if (!found) return;
+            change({ place: found.place });
+            // The next room stands in the same city.
+            chooseCity(found.place);
           }}
           data-user-content=""
         >
-          {!byName.some((one) => one.zone === sky.place.zone) && <option value={sky.place.zone}>{sky.place.zone ? cityOf(sky.place.zone) : t("Sun time")}</option>}
-          {byName.map((one) => (
-            <option key={one.zone} value={one.zone}>
-              {cityOf(one.zone)}
+          {!byName.some((one) => one.name === cityOf(sky.place)) && <option value={cityOf(sky.place)}>{cityOf(sky.place) || t("Sun time")}</option>}
+          {byName.map(({ name }) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>

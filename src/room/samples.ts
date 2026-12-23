@@ -1,11 +1,14 @@
 // Rooms to start from. Each one is tidy: nothing overlaps, every door opens and every way is wide enough.
 import type { Kind } from "./catalog";
+import { type Grid, hair, imperial, metric, near } from "./measure";
 import { dayOf } from "./sun";
 import { placeOf } from "./places";
-import { type Doc, type Item, type Opening, type Pattern, piece, type Place } from "./plan";
+import { type Doc, fit, footprint, type Item, type Opening, type Pattern, piece, type Place, type Shell } from "./plan";
 
 export const sampleNames = ["Lounge", "Kitchen", "Bedroom", "Bathroom", "Office", "Empty"] as const;
 export type SampleName = (typeof sampleNames)[number];
+/** The walls of the lounge on the home page. */
+export const plaster = "#efd3c7";
 
 type Entry = [kind: Kind, x: number, y: number, angle?: number, more?: Partial<Item>];
 type Room = { size: [w: number, d: number, h: number]; floor: string; pattern: Pattern; wall: string; north: number; day: number; openings: Omit<Opening, "id">[]; items: Entry[] };
@@ -119,14 +122,52 @@ const rooms: Record<SampleName, Room> = {
 
 const paris = placeOf("Europe/Paris") as Place;
 
-/** A starting room. South of the equator it is turned round, so that the same light comes in. */
-export function sample(name: SampleName, place = paris, title: string = name): Doc {
+/** The same room with every size and distance on a line of another ruler. What stands at a wall or right beside a piece before it on the list goes on doing so. */
+function onGrid(shell: Shell, items: readonly Item[], line: number): { shell: Shell; items: Item[] } {
+  const to = (length: number) => near(length, line);
+  const room = { ...shell, w: to(shell.w), d: to(shell.d), h: to(shell.h), openings: shell.openings.map((one) => ({ ...one, at: to(one.at), w: to(one.w), h: to(one.h), sill: to(one.sill) })) };
+  const placed: Item[] = [];
+  items.forEach((item, index) => {
+    const next = { ...item, w: to(item.w), d: to(item.d), h: to(item.h) };
+    const [was, is] = [footprint(item), footprint(next)];
+    const same = (a: number, b: number) => Math.abs(a - b) < hair;
+    const along = (at: "x" | "y", side: "w" | "d"): number => {
+      if (same(item[at] + was[side], shell[side])) return room[side] - is[side];
+      for (const [k, after] of placed.entries()) {
+        const before = items[k];
+        if (same(item[at], before[at] + footprint(before)[side])) return after[at] + footprint(after)[side];
+        if (same(item[at] + was[side], before[at])) return after[at] - is[side];
+      }
+      return to(item[at]);
+    };
+    placed[index] = fit({ ...next, x: along("x", "w"), y: along("y", "d") }, room);
+  });
+  return { shell: room, items: placed };
+}
+
+/** The same room in another city. South of the equator it is turned round, so that the same light comes in. */
+export function inPlace(doc: Doc, place: Place): Doc {
+  const round = doc.sky.place.lat < 0 !== place.lat < 0;
+  return { ...doc, sky: { ...doc.sky, place, north: round ? (doc.sky.north + 180) % 360 : doc.sky.north } };
+}
+
+/** A room to start from. */
+export function sample(name: SampleName, place = paris, title: string = name, grid: Grid = metric): Doc {
   const { size, floor, pattern, wall, north, day, openings, items } = rooms[name];
-  return {
-    title,
-    shell: { w: size[0], d: size[1], h: size[2], floor, pattern, wall, openings: openings.map((one, index) => ({ ...one, id: index + 1 })) },
-    sky: { north: place.lat < 0 ? (north + 180) % 360 : north, day, place },
-    layouts: [items.map(([kind, x, y, angle = 0, more = {}], index) => piece(kind, index + 1, x, y, angle, more))],
-    active: 0,
-  };
+  const shell: Shell = { w: size[0], d: size[1], h: size[2], floor, pattern, wall, openings: openings.map((one, index) => ({ ...one, id: index + 1 })) };
+  const pieces = items.map(([kind, x, y, angle = 0, more = {}], index) => piece(kind, index + 1, x, y, angle, more));
+  const made = grid.step === 1 ? { shell, items: pieces } : onGrid(shell, pieces, grid.step);
+  return inPlace({ title, shell: made.shell, sky: { north, day, place: paris }, layouts: [made.items], active: 0 }, place);
+}
+
+/** Whether a room is one of these and nobody has changed anything in it. Its city, day and hour are quickly set again, so they don't count. */
+export function untouched(doc: Doc, titleOf: (name: SampleName) => string): boolean {
+  const things = ({ shell, layouts }: Doc) => JSON.stringify([shell.wall === plaster ? { ...shell, wall: rooms.Lounge.wall } : shell, layouts]);
+  const mine = things(doc);
+  return sampleNames.some(
+    (name) =>
+      (doc.title === name || doc.title === titleOf(name)) &&
+      doc.sky.north % 180 === rooms[name].north % 180 &&
+      [metric, imperial].some((grid) => things(sample(name, doc.sky.place, name, grid)) === mine),
+  );
 }

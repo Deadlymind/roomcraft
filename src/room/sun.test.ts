@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areaOf } from "./geometry";
-import { cityOf, guessPlace, placeOf, places } from "./places";
+import { byName, cityNamed, cityOf, guessPlace, placeOf, places } from "./places";
 import { piece, type Place, type Plan, planOf, type Sky } from "./plan";
 import { sample } from "./samples";
 import { dateOf, dayOf, daylight, offsetOf, patchesOf, sunAt, sunlit, sunOn, sunYear } from "./sun";
@@ -157,12 +157,36 @@ describe("the place", () => {
     expect(guessPlace("Asia/Tokyo").lat).toBe(35.7);
     expect(guessPlace("Europe/Kyiv").zone).toBe("Europe/Kiev");
     expect(guessPlace("UTC").zone).toBe("Europe/Paris");
-    expect(["Europe/Kiev", "America/Sao_Paulo", "America/New_York"].map(cityOf)).toEqual(["Kyiv", "São Paulo", "New York"]);
+    expect(["Europe/Kiev", "America/Sao_Paulo", "America/New_York"].map((zone) => cityOf(guessPlace(zone)))).toEqual(["Kyiv", "São Paulo", "New York"]);
     for (const one of places) {
       expect(Math.abs(one.lat), one.zone).toBeLessThan(90);
       expect(Math.abs(one.lon), one.zone).toBeLessThanOrEqual(180);
       // Local noon by the clock is never far from noon by the sun.
       expect(Math.abs(offsetOf(one.zone, 15, year) - one.lon * 4), one.zone).toBeLessThan(200);
     }
+  });
+
+  it("has a city for every time zone, whose clock shows the same or an hour more or less", () => {
+    const apart = (a: string, b: string, day: number) => {
+      const between = Math.abs(offsetOf(a, day, year) - offsetOf(b, day, year)) % 1440;
+      return Math.min(between, 1440 - between);
+    };
+    // Islands with a few thousand people at most, far from any city that has a sun like theirs.
+    const lonely = ["Atlantic/South_Georgia", "Pacific/Easter", "Pacific/Pitcairn"];
+    const off = Intl.supportedValuesOf("timeZone").filter((zone) => !/^(Etc\/|UTC$|GMT)/.test(zone) && !lonely.includes(zone) && [15, 196].some((day) => apart(zone, guessPlace(zone).zone, day) > 60));
+    expect(off).toEqual([]);
+  });
+
+  it("can be one of several cities with the same clock", () => {
+    const miami = cityNamed("Miami");
+    expect(miami).toMatchObject({ zone: "America/New_York" });
+    if (!miami) return;
+    expect(cityOf(miami)).toBe("Miami");
+    // Noon in Miami at the winter solstice: 90 − 25.8 − 23.4 degrees. In New York 14.9 degrees less.
+    const height = (place: Place) => Math.max(...Array.from({ length: 240 }, (_, i) => sunAt({ north: 0, day: 355, place }, 600 + i, year).altitude));
+    expect(height(miami)).toBeCloseTo(40.8, 0);
+    expect(height(guessPlace("America/New_York"))).toBeCloseTo(25.9, 0);
+    expect(new Set(byName.map((one) => one.name)).size).toBe(byName.length);
+    for (const { name, place } of byName) expect(cityOf(place), name).toBe(name);
   });
 });

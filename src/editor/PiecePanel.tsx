@@ -4,16 +4,17 @@ import { Copy, RotateCw, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { nameOf } from "@/drawing/names";
 import { PieceSymbol } from "@/drawing/pieces";
-import { clock, cm, together } from "@/drawing/units";
+import { clock, pieceSize, together } from "@/drawing/units";
 import { t } from "@/i18n";
 import { sunny, titleOf } from "@/room/catalog";
 import { nameOfColor, paintsFor } from "@/room/colors";
 import { changeItem, resizeItem } from "@/room/edit";
-import { isWay, lengthOf, openingSize } from "@/room/openings";
+import { isWay, lengthOf, newSize, openingSize } from "@/room/openings";
 import { fit, footprint, type Item, limits, type Opening, type OpeningKind, openingKinds, type Side } from "@/room/plan";
 import type { Span } from "@/room/sun";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
-import { Colors, NumberField, Pick } from "./fields";
+import { Colors, LengthField, Pick } from "./fields";
 import type { RoomState } from "./useRoom";
 
 const icon = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -29,13 +30,13 @@ function Position({ item, room }: { item: Item; room: RoomState }) {
   return (
     <fieldset className="position">
       <legend>Distance to the walls</legend>
-      <NumberField className="at-top" quiet label="To the upper wall" value={item.y} min={0} max={plan.d - d} onChange={(value) => move(item.x, value)} />
-      <NumberField className="at-left" quiet label="To the left wall" value={item.x} min={0} max={plan.w - w} onChange={(value) => move(value, item.y)} />
+      <LengthField className="at-top" long quiet label="To the upper wall" value={item.y} min={0} max={plan.d - d} onChange={(value) => move(item.x, value)} />
+      <LengthField className="at-left" long quiet label="To the left wall" value={item.x} min={0} max={plan.w - w} onChange={(value) => move(value, item.y)} />
       <span className="position-piece">
         <PieceSymbol item={item} most={92} />
       </span>
-      <NumberField className="at-right" quiet label="To the right wall" value={right} min={0} max={plan.w - w} onChange={(value) => move(plan.w - w - value, item.y)} />
-      <NumberField className="at-bottom" quiet label="To the lower wall" value={below} min={0} max={plan.d - d} onChange={(value) => move(item.x, plan.d - d - value)} />
+      <LengthField className="at-right" long quiet label="To the right wall" value={right} min={0} max={plan.w - w} onChange={(value) => move(plan.w - w - value, item.y)} />
+      <LengthField className="at-bottom" long quiet label="To the lower wall" value={below} min={0} max={plan.d - d} onChange={(value) => move(item.x, plan.d - d - value)} />
     </fieldset>
   );
 }
@@ -49,25 +50,10 @@ function ItemPanel({ item, room, spans, onSun }: { item: Item; room: RoomState; 
   const colors = useMemo(() => paintsFor(item.kind), [item.kind]);
   return (
     <>
-      <label className="field">
-        <span>Name</span>
-        <input
-          type="text"
-          data-field="name"
-          value={item.name ?? ""}
-          placeholder={t(titleOf(item.kind))}
-          maxLength={limits.name}
-          onChange={(event) => {
-            const name = event.currentTarget.value;
-            change(({ name: _, ...one }) => (name.trim() ? { ...one, name } : one), "name");
-          }}
-          data-user-content=""
-        />
-      </label>
       <div className="numbers">
-        <NumberField label="Width" value={item.w} min={limits.piece[0]} max={turned ? plan.d : plan.w} onChange={size("w")} />
-        <NumberField label="Depth" value={item.d} min={limits.piece[0]} max={turned ? plan.w : plan.d} onChange={size("d")} />
-        <NumberField label="Height" value={item.h} min={1} max={plan.h} onChange={size("h")} />
+        <LengthField label="Width" value={item.w} min={limits.piece[0]} max={turned ? plan.d : plan.w} onChange={size("w")} />
+        <LengthField label="Depth" value={item.d} min={limits.piece[0]} max={turned ? plan.w : plan.d} onChange={size("d")} />
+        <LengthField label="Height" value={item.h} min={1} max={plan.h} onChange={size("h")} />
       </div>
       <Position item={item} room={room} />
       <div className="actions">
@@ -84,6 +70,21 @@ function ItemPanel({ item, room, spans, onSun }: { item: Item; room: RoomState; 
           <span>Remove</span>
         </button>
       </div>
+      <label className="field">
+        <span>Name</span>
+        <input
+          type="text"
+          data-field="name"
+          value={item.name ?? ""}
+          placeholder={t(titleOf(item.kind))}
+          maxLength={limits.name}
+          onChange={(event) => {
+            const name = event.currentTarget.value;
+            change(({ name: _, ...one }) => (name.trim() ? { ...one, name } : one), "name");
+          }}
+          data-user-content=""
+        />
+      </label>
       <Colors label={t("Colour: {name}", { name: t(nameOfColor(item.color)) })} value={item.color} colors={colors} onChange={(color) => change((one) => ({ ...one, color }), "color")} />
       {item.kind !== "Wall block" && (
         <label className="check">
@@ -124,8 +125,8 @@ function OpeningPanel({ opening, room }: { opening: Opening; room: RoomState }) 
           <span>Kind</span>
           <select value={opening.kind} onChange={(event) => {
             const kind = event.currentTarget.value as OpeningKind;
-            const { w, h, sill, swing } = openingSize[kind];
-            change({ kind, w: Math.min(w, long), h, sill, swing });
+            const { w, ...size } = newSize(kind, grid());
+            change({ kind, w: Math.min(w, long), ...size, swing: openingSize[kind].swing });
           }}>
             {openingKinds.map((kind) => (
               <option key={kind} value={kind}>
@@ -146,13 +147,13 @@ function OpeningPanel({ opening, room }: { opening: Opening; room: RoomState }) 
         </label>
       </div>
       <div className="numbers">
-        <NumberField label="Width" value={opening.w} min={40} max={long} onChange={(w) => change({ w }, "size")} />
-        <NumberField label="Height" value={opening.h} min={30} max={plan.h} onChange={(h) => change({ h }, "size")} />
-        <NumberField label="Above the floor" value={opening.sill} min={0} max={plan.h - opening.h} onChange={(sill) => change({ sill }, "size")} />
+        <LengthField label="Width" value={opening.w} min={40} max={long} onChange={(w) => change({ w }, "size")} />
+        <LengthField label="Height" value={opening.h} min={30} max={plan.h} onChange={(h) => change({ h }, "size")} />
+        <LengthField label="Above the floor" value={opening.sill} min={0} max={plan.h - opening.h} onChange={(sill) => change({ sill }, "size")} />
       </div>
       <div className="numbers two">
-        <NumberField label={level ? "To the left wall" : "To the upper wall"} value={opening.at} min={0} max={long - opening.w} onChange={(at) => change({ at }, "move")} />
-        <NumberField label={level ? "To the right wall" : "To the lower wall"} value={long - opening.w - opening.at} min={0} max={long - opening.w} onChange={(value) => change({ at: long - opening.w - value }, "move")} />
+        <LengthField long label={level ? "To the left wall" : "To the upper wall"} value={opening.at} min={0} max={long - opening.w} onChange={(at) => change({ at }, "move")} />
+        <LengthField long label={level ? "To the right wall" : "To the lower wall"} value={long - opening.w - opening.at} min={0} max={long - opening.w} onChange={(value) => change({ at: long - opening.w - value }, "move")} />
       </div>
       {opening.kind !== "Doorway" && (
         <Pick
@@ -200,7 +201,7 @@ export function PiecePanel({ room, spans, onSun }: { room: RoomState; spans: rea
   if (opening)
     return (
       <>
-        <h2 data-user-content="">{`${t(opening.kind)}, ${cm(opening.w, opening.h)}`}</h2>
+        <h2 data-user-content="">{`${t(opening.kind)}, ${pieceSize(opening.w, opening.h)}`}</h2>
         <OpeningPanel key={`o${opening.id}`} opening={opening} room={room} />
       </>
     );

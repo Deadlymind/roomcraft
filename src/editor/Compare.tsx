@@ -4,7 +4,7 @@ import { useTheme } from "next-themes";
 import { useMemo, useRef, useState } from "react";
 import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { area, cm, sizes, whole } from "@/drawing/units";
+import { area, roomSize, way, whole } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import { inspect } from "@/room/checks";
 import { type Doc, planOf } from "@/room/plan";
@@ -35,7 +35,7 @@ function Half({ doc, at, sun, look, onEdit, onKeep }: Props & { at: number }) {
   const [narrowest] = found.passages;
   const facts: [string, string][] = [
     [t("Free floor"), area(found.free)],
-    [t("Narrowest way"), narrowest ? cm(Math.round(narrowest.width)) : t("None")],
+    [t("Narrowest way"), narrowest ? way(narrowest.width) : t("None")],
     [t("Pieces"), whole(plan.items.length)],
     [t("To check"), found.checks.length ? plural(found.checks.length, "{count} thing", "{count} things") : t("Nothing")],
   ];
@@ -56,7 +56,7 @@ function Half({ doc, at, sun, look, onEdit, onKeep }: Props & { at: number }) {
           setOrbit((now) => orbitBy(now, (before[0] - event.clientX) * 0.35, (event.clientY - before[1]) * 0.3));
         }}
       >
-        {flat && size ? <PlanDrawing plan={plan} scale={scaleFor(plan, size.width, size.height, "none", 6)} margin={6} ways={narrow} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} /> : <RoomPicture picture={picture} onBroken={() => setFlat(true)} />}
+        {flat && size ? <PlanDrawing plan={plan} scale={scaleFor(plan, size.width, size.height, "none", 6)} margin={6} ways={narrow} title={t("Floor plan, {size}", { size: roomSize(plan.w, plan.d) })} /> : <RoomPicture picture={picture} onBroken={() => setFlat(true)} />}
       </div>
       <dl data-user-content="">
         {facts.map(([term, value]) => (

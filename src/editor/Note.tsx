@@ -2,7 +2,7 @@
 // What is in the way in this room. The first thing is always written out.
 import { Check, TriangleAlert } from "lucide-react";
 import type { Choice } from "@/drawing/hold";
-import { whole } from "@/drawing/units";
+import { way } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import type { Findings } from "@/room/checks";
 import { useLocale } from "@/use-locale";
@@ -18,7 +18,7 @@ export function Note({ found, onChoose }: { found: Findings; onChoose: (choice: 
     return (
       <p className="note fine" data-user-content="">
         <Check size={19} strokeWidth={2} aria-hidden="true" />
-        <span>{narrowest ? t("Nothing is in the way. The narrowest way is {width} cm wide.", { width: whole(narrowest.width) }) : t("Nothing is in the way.")}</span>
+        <span>{narrowest ? t("Nothing is in the way. The narrowest way is {width} wide.", { width: way(narrowest.width) }) : t("Nothing is in the way.")}</span>
       </p>
     );
   }

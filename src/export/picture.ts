@@ -1,8 +1,9 @@
 // Pictures of a room as PNG: the drawing, or the view in 3D.
+import { picture as pack } from "@/kit";
 import type { Camera } from "@/scene/camera";
 import type { Picture } from "@/scene/painter";
 import { painter } from "@/scene/painter";
-import { blobOf, lettersFor, set } from "./letters";
+import { lettersFor, set } from "./letters";
 import type { Sheet } from "./sheet";
 
 /** Draws a sheet at `scale` pixels for one centimetre of the room. */
@@ -48,7 +49,7 @@ export async function sheetPicture({ box, marks }: Sheet, scale: number, backgro
     }
     context.restore();
   }
-  return blobOf(canvas);
+  return pack(canvas);
 }
 
 /** Paints a view of the room on a coloured ground. `make` gives the camera for a size. Null when the browser can't draw in 3D, or not at the moment. */
@@ -66,5 +67,5 @@ export async function roomPicture(make: (width: number, height: number) => { cam
   context.fillStyle = background;
   context.fillRect(0, 0, size.width, size.height);
   context.drawImage(scene, 0, 0);
-  return blobOf(canvas, type, 0.92);
+  return pack(canvas, type, 0.92);
 }

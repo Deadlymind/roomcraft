@@ -1,3 +1,4 @@
+import { DesignNote } from "@/design/DesignSwitch";
 import { metaOf } from "../meta";
 import { SavedRooms } from "./SavedRooms";
 import "./privacy.css";
@@ -15,7 +16,7 @@ export default function Page() {
         <section className="privacy-room" aria-labelledby="kept-title">
           <h2 id="kept-title">Kept in this browser</h2>
           <SavedRooms />
-          <p>It also remembers your language and whether you like it light or dark, and it keeps the pages themselves, so that they open without a connection. The settings of your browser clear all of that together, under the data of this site.</p>
+          <p>It also remembers your language, whether you like it light or dark, your city for the sun, the units and the paper you chose, and it keeps the pages themselves, so that they open without a connection. The settings of your browser clear all of that together, under the data of this site.</p>
           {/* A door in the wall, as on every plan: this is the way out. */}
           <svg className="way-out" width="104" height="90" viewBox="0 0 104 90" aria-hidden="true">
             <path className="gap" d="M0 2H14V88H0z" />
@@ -39,7 +40,8 @@ export default function Page() {
               <dd>As on every website, the server sees your IP address and which page you open. It never sees a room.</dd>
             </div>
           </dl>
-          <p>Nothing else leaves. There are no cookies, no advertising and no statistics about visitors. The nearest city for the sun is guessed from the time zone of your device, and nobody asks for your location.</p>
+          <p>Nothing else leaves. There is no advertising, and nobody counts visitors. The nearest city for the sun is guessed from the time zone of your device, and nobody asks for your location.</p>
+          <DesignNote />
         </section>
       </div>
     </article>

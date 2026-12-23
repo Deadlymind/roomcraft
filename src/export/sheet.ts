@@ -4,10 +4,11 @@ import { reachOut } from "@/drawing/around";
 import { labelOf } from "@/drawing/labels";
 import { nameOf, stacked } from "@/drawing/names";
 import { planSymbol } from "@/drawing/symbols";
-import { whole } from "@/drawing/units";
-import { measure, openingPaths, outline, wallPath } from "@/drawing/walls";
+import { mark as numberOf, whole } from "@/drawing/units";
+import { isTight, measure, openingPaths, outline, wallPath } from "@/drawing/walls";
 import type { Point, Rect } from "@/room/geometry";
 import { listOf } from "@/room/list";
+import { lengthOf } from "@/room/openings";
 import { footprint, type Item, type Plan, type Side, wallDepth as T } from "@/room/plan";
 import type { Patch } from "@/room/sun";
 import { mix, rgb, type Rgb, type Tone, toneOf } from "@/scene/shapes";
@@ -99,9 +100,12 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     write(whole(number), spot.x, spot.y, spot.size);
   }
 
-  const dimension = (from: Point, to: Point) => {
-    const text = whole(Math.hypot(to[0] - from[0], to[1] - from[1]));
-    const line = measure(from, to, text, unit * 0.72);
+  const small = unit * 0.72;
+  /** Where a number stands: on its line, off it by a row when it is longer than its stretch, or beyond the line when its neighbour is off already. */
+  type Where = "on" | "off" | "beyond";
+  const dimension = (from: Point, to: Point, where: Where) => {
+    const text = numberOf(Math.hypot(to[0] - from[0], to[1] - from[1]));
+    const line = measure(from, to, text, small, where === "beyond" ? -1 : 1, where === "off");
     if (!line) return;
     path(line.d, { stroke: ink, width: 0.5 * unit });
     marks.push({ type: "text", text, x: line.x, y: line.y, size: line.size, turn: line.turn, color: ink });
@@ -109,19 +113,34 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
   // Along each wall with an opening a chain of measures, and outside of it the whole length.
   // Both begin where an open leaf ends.
   const reach = reachOut(plan);
-  const chain = (side: Side) => Math.max(16 * unit, reach[side] && reach[side] + 13 * unit);
-  const outer = (side: Side) => chain(side) + 18 * unit;
+  const runsOf = (side: Side): { from: number; to: number; where: Where }[] => {
+    const own = plan.openings.filter((one) => one.side === side);
+    const stops = [0, ...own.flatMap((one) => [one.at, one.at + one.w]), lengthOf(plan, side)].sort((a, b) => a - b);
+    let before: Where = "on";
+    return !own.length ? [] : stops.slice(1).flatMap((to, index) => {
+      const from = stops[index];
+      if (to - from < 0.5) return [];
+      const tight = isTight(to - from, numberOf(to - from), small);
+      before = !tight ? "on" : before === "off" ? "beyond" : "off";
+      return [{ from, to, where: before }];
+    });
+  };
+  const runs: Record<Side, ReturnType<typeof runsOf>> = { top: runsOf("top"), right: runsOf("right"), bottom: runsOf("bottom"), left: runsOf("left") };
+  /** The room that numbers need which don't stand on their line. */
+  const extra = (side: Side, where: Where) => (runs[side].some((one) => one.where === where) ? 9 * unit : 0);
+  // Above and on the left the numbers stand outside of their line, on the other two sides inside.
+  const outside = (side: Side) => side === "top" || side === "left";
+  const chain = (side: Side) => Math.max(16 * unit, reach[side] && reach[side] + 13 * unit) + (outside(side) ? 0 : extra(side, "off"));
+  const outer = (side: Side) => chain(side) + 18 * unit + extra(side, "off");
   for (const side of ["top", "left", "right", "bottom"] as const) {
     const level = side === "top" || side === "bottom";
-    const long = level ? plan.w : plan.d;
-    const out = (far: number) => (side === "top" || side === "left" ? -T - far : (level ? plan.d : plan.w) + T + far);
+    const out = (far: number) => (outside(side) ? -T - far : (level ? plan.d : plan.w) + T + far);
     const point = (along: number, far: number): Point => (level ? [along, out(far)] : [out(far), along]);
-    const run = (a: number, b: number, far: number) => (level ? dimension(point(a, far), point(b, far)) : dimension(point(b, far), point(a, far)));
-    const stops = [0, ...plan.openings.filter((one) => one.side === side).flatMap((one) => [one.at, one.at + one.w]), long].sort((a, b) => a - b);
-    if (stops.length > 2) for (let i = 1; i < stops.length; i += 1) run(stops[i - 1], stops[i], chain(side));
-    if (side === "top" || side === "left") run(0, long, outer(side));
+    const run = (a: number, b: number, far: number, where: Where) => (level ? dimension(point(a, far), point(b, far), where) : dimension(point(b, far), point(a, far), where));
+    for (const { from, to, where } of runs[side]) run(from, to, chain(side), where);
+    if (outside(side)) run(0, lengthOf(plan, side), outer(side), "on");
   }
-  // Above and on the left the numbers stand outside of their line, on the other two sides inside.
   const [left, top] = [T + outer("left") + 16 * unit, T + outer("top") + 16 * unit];
-  return { box: { x: -left, y: -top, w: left + plan.w + T + chain("right") + 8 * unit, d: top + plan.d + T + chain("bottom") + 8 * unit }, marks };
+  const far = (side: Side) => T + chain(side) + 8 * unit + extra(side, "beyond");
+  return { box: { x: -left, y: -top, w: left + plan.w + far("right"), d: top + plan.d + far("bottom") }, marks };
 }

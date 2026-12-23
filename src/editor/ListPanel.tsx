@@ -3,7 +3,7 @@
 import { ShoppingBasket } from "lucide-react";
 import { nameOf } from "@/drawing/names";
 import { Silhouette } from "@/drawing/pieces";
-import { cm, whole } from "@/drawing/units";
+import { pieceSize, whole } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import { withItems } from "@/room/edit";
 import { listOf } from "@/room/list";
@@ -40,7 +40,7 @@ export function ListPanel({ room, onDownload }: { room: RoomState; onDownload: (
               </span>
               <span>
                 <strong>{row.ids.length > 1 ? t("{count} × {name}", { count: whole(row.ids.length), name: nameOf(row) }) : nameOf(row)}</strong>
-                <span>{cm(row.w, row.d, row.h)}</span>
+                <span>{pieceSize(row.w, row.d, row.h)}</span>
               </span>
             </button>
             <label className="check">

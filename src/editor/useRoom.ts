@@ -2,23 +2,31 @@
 // The room somebody works on: what is in it, what is selected, and everything that can happen to it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Choice, Hold, Tape } from "@/drawing/hold";
-import { cm } from "@/drawing/units";
+import { tapeLength } from "@/drawing/tape";
+import { length } from "@/drawing/units";
 import { t } from "@/i18n";
-import { toast, useDraft, useHistory } from "@/kit";
+import { toast, useClassicWork, useDraft, useHistory } from "@/kit";
 import type { Kind } from "@/room/catalog";
 import { pack, parseRoom, readSaved, type Saved } from "@/room/doc";
 import { addItem, addOpening, changeItem, changeOpening, copyItem, type Made, removeItem, removeOpening, type Resized, resizeOn } from "@/room/edit";
 import { clamp } from "@/room/geometry";
 import { fromHash, hasRoom } from "@/room/link";
+import { beyond, near, tidy } from "@/room/measure";
 import { dragOpening, lengthOf } from "@/room/openings";
-import { guessPlace } from "@/room/places";
 import { type Doc, fit, type Item, limits, type Opening, type OpeningKind, type Plan, planOf, settle, type Shell, turn } from "@/room/plan";
-import { sample, type SampleName, sampleNames } from "@/room/samples";
+import { sample, type SampleName, sampleNames, untouched } from "@/room/samples";
+import { grid, homePlace, unit } from "@/settings";
 import { useLocale } from "@/use-locale";
-import { draftKey, oldDraft, shelve } from "./shelf";
+import { classicRoom, draftKey, shelve } from "./shelf";
 
 const arrows: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const firstTime = 950;
+/** A sample in the city, the language and the units of this visitor. */
+const begin = (name: SampleName): Saved => ({ doc: sample(name, homePlace(), t(name), grid()), time: firstTime });
+/** Nobody has done anything in this room. It needs no place on the shelf, because it is always there to start with. */
+const isSample = (doc: Doc): boolean => untouched(doc, (name) => t(name));
+/** Where an arrow key takes an edge: to the next centimetre or inch, and with Shift by ten of them, or six. */
+const onward = (at: number, way: number, far: boolean): number => (!way ? at : far ? tidy(at + way * grid().leap) : beyond(at, grid().step, way));
 
 export type RoomState = ReturnType<typeof useRoom>;
 
@@ -27,6 +35,7 @@ type Visit = { count: number; /** Come in through the door instead of looking fr
 
 export function useRoom() {
   const locale = useLocale();
+  const units = unit();
   const history = useHistory<Doc>(() => sample("Lounge"), 100);
   /** The room while something is being dragged. It becomes one step when it is let go. */
   const [live, setLive] = useState<Doc | null>(null);
@@ -35,7 +44,7 @@ export function useRoom() {
   const [choice, choose] = useState<Choice | null>({ type: "item", id: 4 });
   const [snap, setSnap] = useState(true);
   const [tape, setTape] = useState<Tape | null>(null);
-  /** Whether there is anything worth keeping. A sample that nobody touched is not. */
+  /** Whether there is anything that a reload should bring back. The first room is not, as long as nobody has changed it. */
   const [worth, setWorth] = useState(false);
   const [said, say] = useState("");
   const [visit, setVisit] = useState<Visit>({ count: 0, inside: false });
@@ -53,17 +62,12 @@ export function useRoom() {
     },
     [history],
   );
-  const setTime = useCallback((next: number) => {
-    setWorth(true);
-    setTimeNow(clamp(Math.round(next), 0, 1439));
-  }, []);
+  const setTime = useCallback((next: number) => setTimeNow(clamp(Math.round(next), 0, 1439)), []);
 
-  const taken = useRef(false);
-  /** Opens another room. The one before stays on the shelf, and one step back as well. */
+  /** Opens another room. When somebody has worked in the one before, it stays on the shelf, and one step back as well. */
   const open = useCallback(
     (saved: Saved, { fresh = false, inside = false } = {}) => {
-      taken.current = true;
-      if (worth) void shelve({ doc: now, time }).catch(() => undefined);
+      if (worth && !isSample(now)) void shelve({ doc: now, time }).catch(() => undefined);
       if (fresh) history.reset(saved.doc);
       else history.set(saved.doc);
       setTimeNow(saved.time);
@@ -74,10 +78,23 @@ export function useRoom() {
     },
     [history, now, time, worth],
   );
-  const start = useCallback((name: SampleName) => open({ doc: sample(name, guessPlace(), t(name)), time: firstTime }), [open]);
+  /** The sample that was opened last, as it came. Until somebody changes it, its name follows the language and its sizes the units. */
+  const plain = useRef<{ name: SampleName; doc: Doc }>({ name: "Lounge", doc: now });
+  const start = useCallback(
+    (name: SampleName, how?: { fresh: boolean; inside: boolean }) => {
+      const room = begin(name);
+      plain.current = { name, doc: room.doc };
+      open(room, how);
+    },
+    [open],
+  );
 
   /** Whether the address brings a room along. For a link that is only known once it has been unpacked. */
   const arriving = useRef<Promise<boolean>>(Promise.resolve(false));
+  /** What is open is what the address asked for. */
+  const [asked, setAsked] = useState(false);
+  /** Work from the last visit on its way into the editor. */
+  const resuming = useRef<Promise<void>>(Promise.resolve());
   // Work from the last visit. When a link comes first, it goes on the shelf. The version of another
   // tab, which the kit offers afterwards, opens in any case.
   const resume = async (value: unknown) => {
@@ -90,6 +107,7 @@ export function useRoom() {
     const late = await arriving.current;
     arriving.current = Promise.resolve(false);
     if (late) {
+      if (isSample(saved.doc)) return;
       await shelve(saved).then(
         () => toast.success(t("Your last room is kept under “Rooms”.")),
         () => undefined,
@@ -103,53 +121,73 @@ export function useRoom() {
     setWorth(true);
     setVisit((before) => ({ count: before.count + 1, inside: false }));
   };
-  const draft = useDraft(draftKey, useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => void resume(value));
-
-  const openRef = useRef(open);
+  const doors = useRef({ open, start });
   useEffect(() => {
-    openRef.current = open;
+    doors.current = { open, start };
   });
+  const draft = useDraft(draftKey, useMemo(() => (worth ? pack({ doc: now, time }) : null), [worth, now, time]), (value) => {
+    resuming.current = resume(value);
+  });
+
+  // The classic design keeps its room in this tab. Whoever comes from there goes on with it here.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (!draft.ready) return;
+    let active = true;
+    void Promise.all([arriving.current, resuming.current]).then(() => {
+      if (active) setArrived(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [draft.ready]);
+  useClassicWork("room", {
+    ready: arrived,
+    empty: !asked && (!worth || isSample(now)),
+    read: classicRoom,
+    open: (text) => doors.current.open(parseRoom(text)),
+  });
+
   useEffect(() => {
     const unpack = async (hash: string) => {
       try {
         const saved = await fromHash(hash);
-        if (saved) openRef.current(saved, { fresh: true });
-        return Boolean(saved);
+        if (!saved) return false;
+        doors.current.open(saved, { fresh: true });
+        setAsked(true);
+        return true;
       } catch (error) {
         toast.error(t("The room in this link can’t be opened"), { description: error instanceof Error ? t(error.message) : undefined });
         return false;
       }
     };
-    /** Opens what the address names, and says whether it names anything. */
-    const read = (): boolean => {
+    /** Opens what the address names. */
+    const read = () => {
       const { hash } = window.location;
       const name = sampleNames.find((one) => hash === `#start=${one}`);
-      if (!name && !hasRoom(hash)) return false;
+      if (!name && !hasRoom(hash)) return;
       // The address goes back to normal, so that a reload shows the work and not the link again.
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      if (name) openRef.current({ doc: sample(name, guessPlace(), t(name)), time: firstTime }, { fresh: true, inside: name !== "Empty" });
+      if (name) {
+        doors.current.start(name, { fresh: true, inside: name !== "Empty" });
+        setAsked(true);
+      }
       arriving.current = name ? Promise.resolve(true) : unpack(hash);
-      return true;
     };
-    const came = read();
-    // Rooms of the previous version were kept for as long as the tab was open.
-    try {
-      const old = window.sessionStorage.getItem(oldDraft);
-      if (old && !came) openRef.current(parseRoom(old), { fresh: true });
-      window.sessionStorage.removeItem(oldDraft);
-    } catch {
-      // Nothing usable in it.
-    }
+    read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
-  // Until somebody changes something, the first room lies where the visitor lives and is named in their language.
-  const { reset } = history;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the name depends on the language
+  const { amend } = history;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the language or the units change
   useEffect(() => {
-    if (!worth && !taken.current) reset(sample("Lounge", guessPlace(), t("Lounge")));
-  }, [locale, worth, reset]);
+    const { name, doc: was } = plain.current;
+    if (now !== was) return;
+    const { doc: next } = begin(name);
+    plain.current = { name, doc: next };
+    amend(next);
+  }, [locale, units, amend]);
 
   const make = (step: (doc: Doc) => Made | null, type: Choice["type"], refusal: string) => {
     const made = step(now);
@@ -162,8 +200,8 @@ export function useRoom() {
     return made;
   };
   const full = () => t("A room holds up to {count} pieces. Remove one to add another.", { count: limits.items });
-  const add = (kind: Kind, more?: Partial<Item>) => make((from) => addItem(from, kind, more), "item", full());
-  const addHole = (kind: OpeningKind) => make((from) => addOpening(from, kind), "opening", t("There is no space left on the walls. Make the room larger or remove a door or window."));
+  const add = (kind: Kind, more?: Partial<Item>) => make((from) => addItem(from, kind, more, grid()), "item", full());
+  const addHole = (kind: OpeningKind) => make((from) => addOpening(from, kind, grid()), "opening", t("There is no space left on the walls. Make the room larger or remove a door or window."));
   const duplicate = () => {
     if (choice?.type === "item") make((from) => copyItem(from, choice.id), "item", full());
   };
@@ -192,16 +230,17 @@ export function useRoom() {
     else edit(step, label && `${label} opening ${id}`);
   };
 
-  const nudge = (which: Choice, dx: number, dy: number) => {
+  /** One step of an arrow key. */
+  const nudge = (which: Choice, dx: number, dy: number, far: boolean) => {
     const next = (from: Doc) =>
       which.type === "item"
-        ? changeItem(from, which.id, (one, room) => fit({ ...one, x: one.x + dx, y: one.y + dy }, room))
-        : changeOpening(from, which.id, (one, room) => ({ ...one, at: clamp(one.at + (one.side === "top" || one.side === "bottom" ? dx : dy), 0, lengthOf(room, one.side) - one.w) }));
+        ? changeItem(from, which.id, (one, room) => fit({ ...one, x: onward(one.x, dx, far), y: onward(one.y, dy, far) }, room))
+        : changeOpening(from, which.id, (one, room) => ({ ...one, at: clamp(onward(one.at, one.side === "top" || one.side === "bottom" ? dx : dy, far), 0, lengthOf(room, one.side) - one.w) }));
     edit(next, `move ${which.type} ${which.id}`);
     const { items, openings }: Plan = planOf(next(now));
     const moved = items.find((one) => which.type === "item" && one.id === which.id);
     const slid = openings.find((one) => which.type === "opening" && one.id === which.id);
-    say(moved ? t("{left} cm from the left wall, {top} cm from the upper wall", { left: moved.x, top: moved.y }) : slid ? t("{at} cm from the corner", { at: slid.at }) : "");
+    say(moved ? t("{left} from the left wall, {top} from the upper wall", { left: length(moved.x), top: length(moved.y) }) : slid ? t("{at} from the corner", { at: length(slid.at) }) : "");
   };
 
   const hold: Hold = {
@@ -209,16 +248,16 @@ export function useRoom() {
     drag: (grip, x, y, from) => {
       if (grip.type === "tape") {
         if (!tape) return;
-        const spot = [clamp(Math.round(x), 0, plan.w), clamp(Math.round(y), 0, plan.d)] as const;
+        const spot = [clamp(near(x, grid().fine), 0, plan.w), clamp(near(y, grid().fine), 0, plan.d)] as const;
         const { a, b }: Tape = grip.end === "a" ? { a: spot, b: tape.b } : { a: tape.a, b: spot };
         setTape({ a, b });
-        say(cm(Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]))));
+        say(length(tapeLength({ a, b })));
         return;
       }
       const base = moving.current ?? now;
       // On its way past a short wall a wide opening gets narrower, but only as long as it is there.
       const wide = now.shell.openings.find((one) => one.id === grip.id)?.w;
-      const next = grip.type === "item" ? changeItem(base, grip.id, (one, room) => settle(one, room, x - from[0], y - from[1], snap)) : changeOpening(base, grip.id, (one, room) => dragOpening({ ...one, w: wide ?? one.w }, room, [x, y], from[0]));
+      const next = grip.type === "item" ? changeItem(base, grip.id, (one, room) => settle(one, room, x - from[0], y - from[1], snap, grid())) : changeOpening(base, grip.id, (one, room) => dragOpening({ ...one, w: wide ?? one.w }, room, [x, y], from[0], grid()));
       moving.current = next;
       setLive(next);
     },
@@ -233,8 +272,7 @@ export function useRoom() {
       if (!way || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       event.stopPropagation();
-      const step = event.shiftKey ? 10 : 1;
-      nudge(which, way[0] * step, way[1] * step);
+      nudge(which, way[0], way[1], event.shiftKey);
     },
   };
 
@@ -251,13 +289,13 @@ export function useRoom() {
         return;
       }
       if (!carry.current) {
-        const made = addItem(now, kind, more);
+        const made = addItem(now, kind, more, grid());
         if (!made) return;
         carry.current = { base: made.doc, id: made.id };
         choose({ type: "item", id: made.id });
       }
       const { base, id } = carry.current;
-      const next = changeItem(base, id, (one, room) => settle(one, room, spot[0] - one.w / 2, spot[1] - one.d / 2, snap));
+      const next = changeItem(base, id, (one, room) => settle(one, room, spot[0] - one.w / 2, spot[1] - one.d / 2, snap, grid()));
       moving.current = next;
       setLive(next);
     },

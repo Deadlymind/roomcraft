@@ -1,20 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { labelOf, labelSize } from "@/drawing/labels";
 import { numbered, stacked } from "@/drawing/names";
 import { sizes } from "@/drawing/units";
-import { measure } from "@/drawing/walls";
+import { measure, stepAside, widthOf } from "@/drawing/walls";
 import { meets } from "@/room/geometry";
 import { listOf } from "@/room/list";
-import { piece, type Plan, planOf, rectOf } from "@/room/plan";
+import { type Grid, imperial, metric } from "@/room/measure";
+import { freeOpening, placeOpening } from "@/room/openings";
+import { openingKinds, piece, type Plan, planOf, rectOf, sides } from "@/room/plan";
 import { sample, sampleNames } from "@/room/samples";
-import { pointsPerCm, scaleFor } from "@/room/scale";
+import { pointsPerCm, rulers, scaleFor } from "@/room/scale";
 import { patchesOf, sunAt } from "@/room/sun";
 import { shellColors } from "@/scene/painter";
+import { adopt } from "@/settings";
 import { glb } from "./glb";
 import { hex, planSheet, positions } from "./sheet";
 
 const doc = sample("Kitchen");
 const plan = planOf(doc);
+afterEach(() => adopt({ unit: "cm" }));
 
 describe("the drawing on paper", () => {
   const patches = patchesOf(plan, sunAt(doc.sky, 600, 2027).toward);
@@ -68,6 +72,57 @@ describe("the drawing on paper", () => {
     expect(space.w - w * cm).toBeGreaterThan(224);
   });
 
+  it.each(sampleNames)("fits a sheet of US Letter in feet and inches: %s", (name) => {
+    adopt({ unit: "in" });
+    // Letter is 792 × 612 points; less the margins and the title block.
+    const space = { w: 724, h: 470 };
+    const room = planOf(sample(name, undefined, name, imperial));
+    const draw = (unit: number) => planSheet(room, { unit, numbers: true }).box;
+    const cm = pointsPerCm(scaleFor(draw, space, rulers.in));
+    const { w, d } = draw(1 / cm);
+    expect(w * cm).toBeLessThanOrEqual(space.w);
+    expect(d * cm).toBeLessThanOrEqual(space.h);
+    expect(space.w - w * cm).toBeGreaterThan(200);
+  });
+
+  it("has no two numbers in one place, and none on a wall or outside of its frame", () => {
+    // Rooms with doors and windows anywhere, always the same ones.
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const from = <T,>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
+    const onLine = (cm: number, { step }: Grid) => Math.round(cm / step) * step;
+    const wrong: string[] = [];
+    for (let round = 0; round < 80; round += 1) {
+      const [unit, grid] = round % 2 ? (["in", imperial] as const) : (["cm", metric] as const);
+      adopt({ unit });
+      let room: Plan = { ...planOf(sample("Empty")), w: onLine(150 + random() * 1050, grid), d: onLine(150 + random() * 1050, grid), openings: [], items: [] };
+      for (let count = 1 + Math.floor(random() * 8); count > 0; count -= 1) {
+        const made = placeOpening(room, from(openingKinds), grid);
+        const put = made && freeOpening({ ...made, side: from(sides), w: onLine(40 + random() * 160, grid), at: onLine(random() * 800, grid), swing: from(["in", "out"]) }, room);
+        if (put) room = { ...room, openings: [...room.openings, put] };
+      }
+      const point = 1 / pointsPerCm(scaleFor((one) => planSheet(room, { unit: one }).box, { w: 774, h: 453 }, rulers[unit]));
+      const { box: frame, marks: all } = planSheet(room, { unit: point });
+      const numbers = all.flatMap((one) => {
+        if (one.type !== "text") return [];
+        // Digits are 0.56 of the size wide in the letters of a PDF, signs less than half of that.
+        const wide = [...one.text].reduce((sum, char) => sum + (/\d/.test(char) ? 0.56 : char === "½" ? 0.83 : 0.28), 0) * one.size;
+        const high = one.size * 0.72;
+        return [one.turn ? { text: one.text, x: one.x - high, y: one.y - wide / 2, w: high, d: wide } : { text: one.text, x: one.x - wide / 2, y: one.y - high, w: wide, d: high }];
+      });
+      const walls = { x: -14, y: -14, w: room.w + 28, d: room.d + 28 };
+      numbers.forEach((one, index) => {
+        for (const other of numbers.slice(index + 1)) if (meets(one, other)) wrong.push(`${one.text} on ${other.text}`);
+        if (meets(one, walls)) wrong.push(`${one.text} on the wall`);
+        if (one.x < frame.x || one.y < frame.y || one.x + one.w > frame.x + frame.w || one.y + one.d > frame.y + frame.d) wrong.push(`${one.text} outside`);
+      });
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it("has no broken path in it", () => {
     for (const mark of marks) if (mark.type === "path") expect(mark.d, mark.d).toMatch(/^M[-\d.\sA-Za-z,]+$/);
     expect(marks.some((one) => one.type === "path" && /NaN|undefined|Infinity/.test(one.d))).toBe(false);
@@ -93,6 +148,19 @@ describe("dimension lines", () => {
     ] as const)
       expect(measure([0, 0], to, "100", 1)?.turn, to.join()).toBeCloseTo(turn);
     expect(measure([5, 5], [5, 5], "0", 1)).toBeNull();
+  });
+
+  it("have a place of their own for the number of a piece beside another short one", () => {
+    const text = (long: number) => String(long);
+    // The lines are 20 and 21 long and their middles 20.5 apart, but each of the numbers needs 22.
+    expect(widthOf("20", 1)).toBe(22);
+    expect(stepAside([0, 20, 41, 400], text, 1)).toBeCloseTo(1.5);
+    expect(stepAside([0, 359, 380, 400], text, 1)).toBeCloseTo(-1.5);
+    // Where one of the two has room on its line, nothing moves.
+    expect(stepAside([0, 60, 80, 400], text, 1)).toBe(0);
+    expect(stepAside([0, 20, 80, 400], text, 1)).toBe(0);
+    // A piece at the wall has no number beside it there.
+    expect(stepAside([0, 0, 20, 400], text, 1)).toBe(0);
   });
 });
 

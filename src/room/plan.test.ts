@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog, kinds } from "./catalog";
-import { rectOf } from "./plan";
-import { fit, footprint, type Item, limits, overlaps, piece, place, planOf, type Plan, settle, turn } from "./plan";
+import { imperial, inch } from "./measure";
+import { fit, footprint, fresh, type Item, limits, overlaps, piece, place, planOf, type Plan, rectOf, settle, turn } from "./plan";
 import { sample, sampleNames } from "./samples";
 
 const empty = (more: Partial<Plan> = {}): Plan => ({ ...planOf(sample("Empty")), ...more });
@@ -69,6 +69,30 @@ describe("moving and turning", () => {
     expect(settle(lamp, room, 218, 48, false)).toMatchObject({ x: 218, y: 48 });
   });
 
+  it("steps by two inches where people measure in inches", () => {
+    const lamp = piece("Floor lamp", 2, 200, 200);
+    // 203 cm are 79.9 inches and 151 cm are 59.4, so it goes to 80 and to 60, or to the next half inch where nothing pulls.
+    expect(settle(lamp, empty(), 203, 151, true, imperial)).toMatchObject({ x: 203.2, y: 152.4 });
+    expect(settle(lamp, empty(), 203, 151, false, imperial)).toMatchObject({ x: 203.2, y: 151.13 });
+    // A wall pulls as before.
+    expect(settle(lamp, empty(), 3, 151, true, imperial).x).toBe(0);
+  });
+
+  it("lets things stand close to a round table, whose corners are not there", () => {
+    const table = piece("Round table", 1, 100, 100, 0, { w: 100, d: 100 });
+    const box = (x: number, y: number) => ({ ...piece("Box", 2, x, y), w: 30, d: 30 });
+    // Its middle is at 150, its edge 50 away: the corner of the box is 56.6 away, then 42.4.
+    expect(overlaps(table, box(190, 190))).toBe(false);
+    expect(overlaps(table, box(180, 180))).toBe(true);
+  });
+
+  it("does not take two edges for a collision that only decimals keep apart", () => {
+    const wardrobe = { ...piece("Wardrobe", 1, 0, 0), w: 25 * inch };
+    expect(overlaps(wardrobe, { ...piece("Desk", 2, 63.5, 0) })).toBe(false);
+    expect(overlaps(wardrobe, { ...piece("Desk", 2, 63.47, 0) })).toBe(false);
+    expect(overlaps(wardrobe, { ...piece("Desk", 2, 63.4, 0) })).toBe(true);
+  });
+
   it("lets chairs slide under a table until the back touches it", () => {
     const table = piece("Dining table", 1, 100, 100);
     const chair = piece("Chair", 2, 150, 62);
@@ -100,8 +124,18 @@ describe("finding a free spot", () => {
 
   it("puts a copy beside the original with a new number", () => {
     const desk: Item = piece("Desk", 999_999, 0, 0);
-    const copy = place(empty({ items: [desk] }), "Desk", desk);
+    const copy = place(empty({ items: [desk] }), "Desk", { copy: desk });
     expect(copy.id).toBe(1);
     expect(overlaps(desk, copy)).toBe(false);
+  });
+
+  it("brings pieces in whole inches to whoever measures in them", () => {
+    // 215 × 92 × 80 cm are 84.6 × 36.2 × 31.5 inches.
+    const { w, d, h } = fresh("Sofa", 1, imperial);
+    expect([w, d, h].map((side) => side / inch).map((one) => Number(one.toFixed(3)))).toEqual([85, 36, 31]);
+    const sofa = place(empty(), "Sofa", { grid: imperial });
+    expect(sofa).toMatchObject({ w: 215.9, d: 91.44 });
+    // It stands on a half inch at least.
+    for (const at of [sofa.x, sofa.y]) expect(Math.abs((at / inch) * 2 - Math.round((at / inch) * 2))).toBeLessThan(0.02);
   });
 });

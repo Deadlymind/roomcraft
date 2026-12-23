@@ -2,53 +2,56 @@
 // How a room is planned, shown on one bedroom that gets further with every step.
 import { useMemo, useState } from "react";
 import type { Choice } from "@/drawing/hold";
-import { cm, whole } from "@/drawing/units";
+import { about, length, pieceSize, way } from "@/drawing/units";
 import { t } from "@/i18n";
 import { Keys } from "@/kit";
 import { inspect } from "@/room/checks";
+import { near } from "@/room/measure";
 import type { Plan } from "@/room/plan";
-import { clearWidth } from "@/room/walk";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
-import { room } from "./bedroom";
+import { roomNow } from "./bedroom";
 import { Figure } from "./Figure";
 import { Morning } from "./Morning";
 import "./guide.css";
 
-const bare: Plan = { ...room, items: [] };
-const wardrobe = room.items.find((one) => one.kind === "Wardrobe");
-const chosen: Choice | null = wardrobe ? { type: "item", id: wardrobe.id } : null;
+const wardrobeOf = (room: Plan) => room.items.find((one) => one.kind === "Wardrobe");
+const chosenIn = (room: Plan): Choice | null => ({ type: "item", id: wardrobeOf(room)?.id ?? 0 });
 
 /** One wardrobe, any depth: the way beside the bed gets narrower as it grows. */
 function Ways() {
   useLocale();
-  const [depth, setDepth] = useState(80);
-  const plan = useMemo<Plan>(() => ({ ...room, items: room.items.map((one) => (one.id === wardrobe?.id ? { ...one, d: depth } : one)) }), [depth]);
+  const room = roomNow();
+  const { step } = grid();
+  const [wanted, setDepth] = useState(80);
+  const depth = near(wanted, step);
+  const plan = useMemo<Plan>(() => ({ ...room, items: room.items.map((one) => (one.kind === "Wardrobe" ? { ...one, d: depth } : one)) }), [room, depth]);
   const { passages } = useMemo(() => inspect(plan), [plan]);
   const beside = passages.find((one) => one.a.kind === "Wardrobe" || (typeof one.b !== "string" && one.b.kind === "Wardrobe"));
   return (
     <section className="step" aria-labelledby="ways-title">
       <div className="step-words">
         <h2 id="ways-title">Keep the ways clear</h2>
-        <p>Red marks a way that is narrower than 60 cm. This wardrobe is too deep for the place beside the bed. Make it shallower until the mark is gone.</p>
+        <p data-user-content="">{t("Red marks a way that is narrower than {clear}. This wardrobe is too deep for the place beside the bed. Make it shallower until the mark is gone.", { clear: about(60, 24) })}</p>
         <div className="step-try">
           <label htmlFor="depth">Depth of the wardrobe</label>
-          <input id="depth" type="range" min={45} max={95} step={1} value={depth} onChange={(event) => setDepth(Number(event.currentTarget.value))} aria-valuetext={cm(depth)} />
+          <input id="depth" type="range" min={Math.ceil(45 / step)} max={Math.floor(95 / step)} value={Math.round(depth / step)} onChange={(event) => setDepth(Number(event.currentTarget.value) * step)} aria-valuetext={pieceSize(depth)} />
           <output data-value="" htmlFor="depth">
-            {cm(depth)}
+            {pieceSize(depth)}
           </output>
         </div>
         <p className={beside?.narrow ? "step-found red" : "step-found"} data-user-content="" aria-live="polite">
-          {beside ? (beside.width < clearWidth ? t("{width} cm are left beside the bed. A person needs {clear}.", { width: whole(beside.width), clear: clearWidth }) : t("{width} cm are left beside the bed. That is enough.", { width: whole(beside.width) })) : ""}
+          {beside ? (beside.narrow ? t("{width} are left beside the bed. A person needs {clear}.", { width: way(beside.width), clear: about(60, 24) }) : t("{width} are left beside the bed. That is enough.", { width: way(beside.width) })) : ""}
         </p>
         <p>Doors count as well. Whatever stands in the quarter circle of a door is named, and so is a bed that nobody can get to.</p>
       </div>
-      <Figure plan={plan} first={1.2} measures="all" choice={chosen} ways={passages} />
+      <Figure plan={plan} first={1.2} measures="all" choice={chosenIn(plan)} ways={passages} />
     </section>
   );
 }
 
 const forms = [
-  ["PDF", "The plan to scale on A4, the list of all pieces and a view of the room. Printed at full size it can be measured with a ruler.", ".pdf"],
+  ["PDF", "The plan to scale on A4 or US Letter, the list of all pieces and a view of the room. Printed at full size it can be measured with a ruler.", ".pdf"],
   ["Picture", "What you see at that moment: the room from outside, the view from inside, or the plan.", ".png"],
   ["3D model", "For Blender and other 3D programs. It is in metres, and every piece is an object with its name.", ".glb"],
   ["Shopping list", "A table with the sizes and colours of all pieces, and which of them you already have.", ".csv"],
@@ -56,23 +59,24 @@ const forms = [
   ["Link", "The whole room in one address. Whoever opens it gets a copy to change.", ""],
 ] as const;
 
-const keys = [
-  ["Go from piece to piece", ["tab"]],
-  ["Move the selected piece by 1 cm", ["arrowleft", "arrowup", "arrowdown", "arrowright"]],
-  ["Move it by 10 cm", ["shift+arrowright"]],
-  ["Turn it by 90°", ["r"]],
-  ["Duplicate it", ["mod+d"]],
-  ["Remove it", ["delete"]],
-  ["Swap the room and the plan", ["v"]],
-  ["Let the day pass", ["space"]],
-  ["Undo", ["mod+z"]],
-  ["Redo", ["mod+shift+z"]],
-  ["Download PDF", ["mod+s"]],
-  ["Show all keys", ["?"]],
-] as const;
+const keys = (): [name: string, keys: string[]][] => [
+  [t("Go from piece to piece"), ["tab"]],
+  [t("Move the selected piece by {step}", { step: length(grid().step) }), ["arrowleft", "arrowup", "arrowdown", "arrowright"]],
+  [t("Move it by {step}", { step: length(grid().leap) }), ["shift+arrowright"]],
+  [t("Turn it by 90°"), ["r"]],
+  [t("Duplicate it"), ["mod+d"]],
+  [t("Remove it"), ["delete"]],
+  [t("Swap the room and the plan"), ["v"]],
+  [t("Let the day pass"), ["space"]],
+  [t("Undo"), ["mod+z"]],
+  [t("Redo"), ["mod+shift+z"]],
+  [t("Download PDF"), ["mod+s"]],
+  [t("Show all keys"), ["?"]],
+];
 
 export function Guide() {
   useLocale();
+  const room = roomNow();
   return (
     <article className="guide">
       <header className="guide-head">
@@ -83,10 +87,10 @@ export function Guide() {
       <section className="step" aria-labelledby="walls-title">
         <div className="step-words">
           <h2 id="walls-title">Draw the walls</h2>
-          <p>Measure from wall to wall just above the skirting board, and from the floor to the ceiling. Those three numbers go under Room.</p>
+          <p>Measure from wall to wall just above the skirting board, and from the floor to the ceiling. Those three numbers go under Room, in centimetres or in feet and inches.</p>
           <p>Then add the doors and windows and drag them along the walls. The quarter circle is the floor that a door needs to open.</p>
         </div>
-        <Figure plan={bare} first={1.2} measures="all" />
+        <Figure plan={{ ...room, items: [] }} first={1.2} measures="all" />
       </section>
 
       <section className="step" aria-labelledby="furniture-title">
@@ -95,7 +99,7 @@ export function Guide() {
           <p>Click a piece in the row below the room, or drag it to its place. All of them come in a common size. Type the size of the one you have, or of the one you want.</p>
           <p>The lines at the edge say how far the selected piece stands from every wall. If something is missing, add a piece of your own with a name and a size.</p>
         </div>
-        <Figure plan={room} first={1.2} measures="all" choice={chosen} />
+        <Figure plan={room} first={1.2} measures="all" choice={chosenIn(room)} />
       </section>
 
       <Ways />
@@ -115,8 +119,8 @@ export function Guide() {
           <div>
             <dt>The ways</dt>
             <dd>
-              <p>Sixty centimetres let a person walk without turning sideways. A main way feels better at 90, and a wheelchair needs at least that.</p>
-              <p>Between a sofa and its table 30 cm are enough for the legs, and chairs may stand under a table. Two pieces less than 25 cm apart count as standing together, because nobody walks there.</p>
+              <p data-user-content="">{t("{clear} let a person walk without turning sideways. A main way feels better at {wide}, and a wheelchair needs at least that.", { clear: about(60, 24), wide: about(90, 36) })}</p>
+              <p data-user-content="">{t("Between a sofa and its table {legs} are enough, and chairs may stand under a table. Two pieces less than {gap} apart count as standing together, because nobody walks there.", { legs: about(30, 12), gap: about(25, 10) })}</p>
             </dd>
           </div>
           <div>
@@ -146,9 +150,9 @@ export function Guide() {
       <section className="hands" aria-labelledby="hands-title">
         <h2 id="hands-title">Without the mouse</h2>
         <dl>
-          {keys.map(([name, all]) => (
-            <div key={name}>
-              <dt>{name}</dt>
+          {keys().map(([name, all]) => (
+            <div key={all[0]}>
+              <dt data-user-content="">{name}</dt>
               <dd>
                 {all.map((one) => (
                   <Keys key={one} combination={one} />

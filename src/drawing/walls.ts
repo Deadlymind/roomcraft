@@ -51,10 +51,30 @@ export function openingPaths(opening: Opening, room: Shell): OpeningPaths {
   };
 }
 
+/** The room that a number needs on a line, with a little space around it. Signs take half as much as digits. */
+export const widthOf = (text: string, unit: number): number => unit * [...text].reduce((sum, char) => sum + (/[\p{L}\p{N}]/u.test(char) ? 8 : /[\u2066\u2069]/.test(char) ? 0 : 4), 6);
+/** Whether a number is longer than its line. Then it moves off it. */
+export const isTight = (long: number, text: string, unit: number): boolean => long < widthOf(text, unit);
+
+/**
+ * The measures from wall to piece, of the piece, and from piece to wall, as the four points where they meet.
+ * Where the number of the piece and the one beside it are both longer than their lines, that of the piece steps
+ * aside. Says how far.
+ */
+export function stepAside(stops: readonly [number, number, number, number], textOf: (long: number) => string, unit: number): number {
+  const [before, own, after] = stops.slice(1).map((to, index) => {
+    const long = to - stops[index];
+    return { middle: to - long / 2, need: widthOf(textOf(long), unit), tight: long > 0.5 && isTight(long, textOf(long), unit) };
+  });
+  if (!own.tight) return 0;
+  const missing = (one: typeof own) => Math.max(0, (one.need + own.need) / 2 - Math.abs(one.middle - own.middle));
+  return before.tight ? missing(before) : after.tight ? -missing(after) : 0;
+}
+
 export type Measure = { d: string; /** Where the number stands, how it is turned and how large it is. */ x: number; y: number; turn: number; size: number };
 
-/** A dimension line as architects draw it: a thin line, slashes at its ends and the number along it. */
-export function measure(from: Point, to: Point, text: string, unit: number, away: 1 | -1 = 1): Measure | null {
+/** A dimension line as architects draw it: a thin line, slashes at its ends and the number along it. A `tight` number is a row further away from the line. */
+export function measure(from: Point, to: Point, text: string, unit: number, away: 1 | -1 = 1, tight?: boolean): Measure | null {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
   const long = Math.hypot(dx, dy);
   if (long < 0.5) return null;
@@ -64,9 +84,7 @@ export function measure(from: Point, to: Point, text: string, unit: number, away
   else if (turn < -90) turn += 180;
   const [wx, wy] = [(dx / long) * 4 * unit, (dy / long) * 4 * unit];
   const slash = ([x, y]: Point) => `M${x - wx + wy} ${y - wy - wx}L${x + wx - wy} ${y + wy + wx}`;
-  // A number that is longer than its line moves off it.
-  const tight = long / unit < text.length * 8 + 6;
-  const lift = (tight ? 15 : 5) * unit;
+  const lift = ((tight ?? isTight(long, text, unit)) ? 15 : 5) * unit;
   const down = away > 0 ? -lift : lift + 9 * unit;
   const angle = (turn * Math.PI) / 180;
   return { d: `M${from[0]} ${from[1]}L${to[0]} ${to[1]}${slash(from)}${slash(to)}`, x: (from[0] + to[0]) / 2 - Math.sin(angle) * down, y: (from[1] + to[1]) / 2 + Math.cos(angle) * down, turn, size: 13 * unit };

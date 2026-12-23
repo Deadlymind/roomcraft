@@ -4,12 +4,13 @@ import { FolderOpen, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { dayAndTime, sizes } from "@/drawing/units";
+import { dayAndTime, roomSize } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import type { Saved } from "@/room/doc";
 import { type Doc, planOf } from "@/room/plan";
 import { sample, type SampleName, sampleNames } from "@/room/samples";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
 import { discard, type Kept, shelf, shelve } from "./shelf";
 
@@ -18,12 +19,12 @@ function Thumbnail({ doc }: { doc: Doc }) {
   const plan = useMemo(() => planOf(doc), [doc]);
   return (
     <span className="room-thumb">
-      <PlanDrawing plan={plan} scale={scaleFor(plan, 244, 156, "none")} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
+      <PlanDrawing plan={plan} scale={scaleFor(plan, 244, 156, "none")} labels={false} title={t("Floor plan, {size}", { size: roomSize(plan.w, plan.d) })} />
     </span>
   );
 }
 
-const about = (doc: Doc): string => `${t("{size} cm", { size: sizes(doc.shell.w, doc.shell.d) })}, ${plural(doc.layouts[doc.active].length, "{count} piece", "{count} pieces")}`;
+const about = (doc: Doc): string => `${roomSize(doc.shell.w, doc.shell.d)}, ${plural(doc.layouts[doc.active].length, "{count} piece", "{count} pieces")}`;
 
 /** A room on this device, with a button to take it away. */
 function KeptRoom({ one: { at, saved }, onOpen, onRemove }: { one: Kept; onOpen: (saved: Saved) => void; onRemove: () => void }) {
@@ -56,7 +57,8 @@ function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "op
   useEffect(() => {
     void load();
   }, []);
-  const samples = useMemo(() => sampleNames.map((name) => ({ name, doc: sample(name) })), []);
+  const ruler = grid();
+  const samples = useMemo(() => sampleNames.map((name) => ({ name, doc: sample(name, undefined, name, ruler) })), [ruler]);
 
   /** Changes what is on the shelf and shows it. Says so when this browser doesn't store anything. */
   const change = async (step: () => Promise<void>, then?: () => void) => {

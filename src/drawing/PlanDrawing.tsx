@@ -16,9 +16,9 @@ import type { Choice, Grip, Hold, Tape } from "./hold";
 import { labelOf } from "./labels";
 import { nameOf, stacked } from "./names";
 import { Drawing } from "./pieces";
-import { tapeButton } from "./tape";
-import { cm, whole } from "./units";
-import { openingPaths, outline as path, wallPath } from "./walls";
+import { tapeButton, tapeLength } from "./tape";
+import { length, mark, pieceSize, wayMark } from "./units";
+import { openingPaths, outline as path, stepAside, wallPath } from "./walls";
 import "./plan.css";
 
 const T = wallDepth;
@@ -172,7 +172,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         ))}
       <path className="plan-walls" d={wallPath(plan)} />
       {plan.openings.map((opening) => (
-        <g key={opening.id} data-grip={interactive ? `opening ${opening.id}` : undefined} className={`plan-opening ${choice?.type === "opening" && choice.id === opening.id ? "chosen" : ""}`} {...button({ type: "opening", id: opening.id }, `${t(opening.kind)}, ${cm(opening.w)}`)}>
+        <g key={opening.id} data-grip={interactive ? `opening ${opening.id}` : undefined} className={`plan-opening ${choice?.type === "opening" && choice.id === opening.id ? "chosen" : ""}`} {...button({ type: "opening", id: opening.id }, `${t(opening.kind)}, ${pieceSize(opening.w)}`)}>
           <OpeningMark opening={opening} plan={plan} />
           {interactive && <path className="plan-hit" d={path([onWall(plan, opening.side, opening.at, 14), onWall(plan, opening.side, opening.at + opening.w, 14), onWall(plan, opening.side, opening.at + opening.w, -T - 8), onWall(plan, opening.side, opening.at, -T - 8)])} />}
         </g>
@@ -183,7 +183,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         const label = labels && isNamed(item) ? labelOf(name, item, pile.slice(index + 1), 15 * unit, 10 * unit) : null;
         const picked = chosen?.id === item.id;
         return (
-          <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${cm(item.w, item.d)}`)}>
+          <g key={item.id} data-grip={interactive ? `item ${item.id}` : undefined} className={`plan-item ${picked ? "chosen" : ""} ${item.kind === "Hanging lamp" ? "overhead" : roleOf(item.kind) === "flat" ? "flat" : ""}`} {...button({ type: "item", id: item.id }, `${name}, ${pieceSize(item.w, item.d)}`)}>
             <g transform={`translate(${item.x + f.w / 2} ${item.y + f.d / 2}) rotate(${item.angle}) translate(${-item.w / 2} ${-item.d / 2})`}>
               <Drawing item={item} />
             </g>
@@ -197,7 +197,7 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
         );
       })}
       {ways.map((one) => (
-        <Dimension key={one.key} from={one.from} to={one.to} text={whole(one.width)} unit={unit} className={one.width < clearWidth ? "narrow" : "wide"} />
+        <Dimension key={one.key} from={one.from} to={one.to} text={wayMark(one.width)} unit={unit} className={one.width < clearWidth ? "narrow" : "wide"} />
       ))}
       {measures !== "none" && (
         <g {...silent}>
@@ -223,43 +223,35 @@ const beyond = (plan: Plan, space: Around, unit: number) => ({ x: plan.w + T + s
 /** How large the room is. */
 const Whole = ({ plan, x, y, unit }: Lines) => (
   <>
-    <Dimension from={[0, y]} to={[plan.w, y]} text={whole(plan.w)} unit={unit} />
-    <Dimension from={[x, plan.d]} to={[x, 0]} text={whole(plan.d)} unit={unit} />
+    <Dimension from={[0, y]} to={[plan.w, y]} text={mark(plan.w)} unit={unit} />
+    <Dimension from={[x, plan.d]} to={[x, 0]} text={mark(plan.d)} unit={unit} />
   </>
 );
 
 /** Wall, piece, wall: the three measures that say where something stands. */
 function Chain({ plan, item, x, y, unit }: Lines & { item: Item }) {
   const r = rectOf(item);
-  const across: [number, number][] = [
-    [0, r.x],
-    [r.x, r.x + r.w],
-    [r.x + r.w, plan.w],
-  ];
-  const down: [number, number][] = [
-    [0, r.y],
-    [r.y, r.y + r.d],
-    [r.y + r.d, plan.d],
-  ];
+  const across = [0, r.x, r.x + r.w, plan.w] as const;
+  const down = [0, r.y, r.y + r.d, plan.d] as const;
+  const aside = [stepAside(across, mark, unit), stepAside(down, mark, unit)];
   return (
     <g className="chain">
       <path className="extend" d={`M${r.x} ${r.y + r.d}V${y}M${r.x + r.w} ${r.y + r.d}V${y}M${r.x + r.w} ${r.y}H${x}M${r.x + r.w} ${r.y + r.d}H${x}`} />
-      {across.map(([a, b]) => (
-        <Dimension key={`${a}-${b}x`} from={[a, y]} to={[b, y]} text={whole(b - a)} unit={unit} />
+      {across.slice(1).map((b, index) => (
+        <Dimension key={`x${index}`} from={[across[index], y]} to={[b, y]} text={mark(b - across[index])} unit={unit} aside={index === 1 ? [aside[0], 0] : undefined} />
       ))}
-      {down.map(([a, b]) => (
-        <Dimension key={`${a}-${b}y`} from={[x, b]} to={[x, a]} text={whole(b - a)} unit={unit} />
+      {down.slice(1).map((b, index) => (
+        <Dimension key={`y${index}`} from={[x, b]} to={[x, down[index]]} text={mark(b - down[index])} unit={unit} aside={index === 1 ? [0, aside[1]] : undefined} />
       ))}
     </g>
   );
 }
 
 function TapeLine({ tape, unit, hold }: { tape: Tape; unit: number; hold: Props["hold"] }) {
-  const long = Math.hypot(tape.b[0] - tape.a[0], tape.b[1] - tape.a[1]);
   return (
     <g className="tape">
       <path d={`M${tape.a[0]} ${tape.a[1]}L${tape.b[0]} ${tape.b[1]}`} />
-      <Dimension from={tape.a} to={tape.b} text={cm(Math.round(long))} unit={unit} />
+      <Dimension from={tape.a} to={tape.b} text={length(tapeLength(tape))} unit={unit} />
       {(["a", "b"] as const).map((end) => (
         <g key={end} data-grip={`tape ${end}`} {...tapeButton(tape, end, hold)}>
           <circle className="plan-hit" cx={tape[end][0]} cy={tape[end][1]} r={22 * unit} />

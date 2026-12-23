@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inspect } from "./checks";
+import { inch } from "./measure";
 import { type Item, type Opening, piece, type Plan, planOf } from "./plan";
 import { sample, sampleNames } from "./samples";
 import { clearWidth, freeFloor, walk } from "./walk";
@@ -51,6 +52,21 @@ describe("ways between the furniture", () => {
     expect(way?.narrow).toBe(true);
   });
 
+  it("are measured from the edge of a round table, not from corners that it doesn't have", () => {
+    // From corner to corner 49 cm, which would be a warning. From its edge 90 √2 − 55, by hand.
+    const plan = room([piece("Round table", 1, 150, 150, 0, { w: 110, d: 110 }), box(2, 295, 295, 105, 55, 200)]);
+    const way = walk(plan).passages.find((one) => typeof one.b !== "string");
+    expect(way?.width).toBeCloseTo(72.28, 2);
+    expect(way?.narrow).toBe(false);
+    expect(inspect(plan).checks).toEqual([]);
+  });
+
+  it("are wide enough from 24 inches on", () => {
+    const at = (gap: number) => walk(room([box(1, 80, 100, 240, 50), box(2, 80, 150 + gap * inch, 240, 50)])).passages.find((one) => typeof one.b !== "string");
+    expect(at(24)).toMatchObject({ width: 60.96, narrow: false });
+    expect(at(23.5)).toMatchObject({ width: 59.69, narrow: true });
+  });
+
   it("leave legs their room between a sofa and its table, and no more", () => {
     const sofa = piece("Sofa", 1, 90, 0);
     const near = room([sofa, piece("Table", 2, 145, 92 + 40)]);
@@ -84,6 +100,12 @@ describe("floor that is free", () => {
   it("counts covered floor once and ignores rugs", () => {
     expect(freeFloor(room([]))).toBe(400 * 350);
     expect(freeFloor(room([box(1, 0, 0, 100, 100), box(2, 50, 50, 100, 100), piece("Rug", 3, 150, 200)]))).toBe(400 * 350 - 17_500);
+  });
+
+  it("counts a round table as a circle, and as an oval when it is one", () => {
+    const table = (w: number, d: number) => freeFloor(room([piece("Round table", 1, 100, 100, 0, { w, d })]));
+    expect(Math.abs(400 * 350 - Math.PI * 55 ** 2 - table(110, 110))).toBeLessThan(15);
+    expect(Math.abs(400 * 350 - Math.PI * 80 * 45 - table(160, 90))).toBeLessThan(15);
   });
 });
 

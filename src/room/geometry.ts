@@ -1,11 +1,15 @@
 // Plain geometry on the floor, in centimetres. x runs to the right of the plan, y towards its lower edge.
+import { hair } from "./measure";
+
 export type Point = readonly [x: number, y: number];
 export type Rect = { x: number; y: number; w: number; d: number };
+/** The floor under a piece: a rectangle, or the oval that fills it. */
+export type Foot = Rect & { round?: boolean };
 
 export const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 
 /** Whether two rectangles share floor, not only an edge. */
-export const meets = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.d && a.y + a.d > b.y;
+export const meets = (a: Rect, b: Rect): boolean => a.x < b.x + b.w - hair && a.x + a.w > b.x + hair && a.y < b.y + b.d - hair && a.y + a.d > b.y + hair;
 
 /** The floor two rectangles share, or null. */
 export function common(a: Rect, b: Rect): Rect | null {
@@ -16,9 +20,55 @@ export function common(a: Rect, b: Rect): Rect | null {
   return w > 0 && d > 0 ? { x, y, w, d } : null;
 }
 
-/** How far a point is from a rectangle; 0 inside. */
-export function distance([x, y]: Point, r: Rect): number {
-  return Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.d));
+/** The point of an oval's edge that is nearest to a point outside of it, both seen from its middle (Chatfield). For a circle the first round is exact. */
+function onEdge([px, py]: Point, a: number, b: number): Point {
+  const [x, y] = [Math.abs(px), Math.abs(py)];
+  let [tx, ty] = [Math.SQRT1_2, Math.SQRT1_2];
+  for (let i = 0; i < 4; i += 1) {
+    const [ex, ey] = [((a * a - b * b) * tx ** 3) / a, ((b * b - a * a) * ty ** 3) / b];
+    const [rx, ry, qx, qy] = [a * tx - ex, b * ty - ey, x - ex, y - ey];
+    const part = Math.hypot(rx, ry) / (Math.hypot(qx, qy) || 1);
+    [tx, ty] = [clamp((qx * part + ex) / a, 0, 1), clamp((qy * part + ey) / b, 0, 1)];
+    const long = Math.hypot(tx, ty) || 1;
+    [tx, ty] = [tx / long, ty / long];
+  }
+  return [Math.sign(px) * a * tx, Math.sign(py) * b * ty];
+}
+
+/** The point of a footprint nearest to a point. One that lies inside stays where it is. */
+function nearestIn(foot: Foot, [x, y]: Point): Point {
+  if (!foot.round) return [clamp(x, foot.x, foot.x + foot.w), clamp(y, foot.y, foot.y + foot.d)];
+  const [a, b] = [foot.w / 2, foot.d / 2];
+  const [mx, my] = [foot.x + a, foot.y + b];
+  if (((x - mx) / a) ** 2 + ((y - my) / b) ** 2 <= 1) return [x, y];
+  const [ex, ey] = onEdge([x - mx, y - my], a, b);
+  return [mx + ex, my + ey];
+}
+
+/** How far a point is from a footprint; 0 inside. */
+export function distance(point: Point, foot: Foot): number {
+  const [x, y] = nearestIn(foot, point);
+  return Math.hypot(point[0] - x, point[1] - y);
+}
+
+/** The shortest line from one footprint to another. Going back and forth between the two finds it. */
+export function closest(a: Foot, b: Foot): [Point, Point] {
+  let from: Point = [a.x + a.w / 2, a.y + a.d / 2];
+  let to = nearestIn(b, from);
+  for (let i = 0; i < 24; i += 1) {
+    from = nearestIn(a, to);
+    to = nearestIn(b, from);
+  }
+  return [from, to];
+}
+
+/** Whether two footprints share floor. */
+export function shares(a: Foot, b: Foot): boolean {
+  if (!meets(a, b)) return false;
+  if (!a.round && !b.round) return true;
+  const less = ({ x, y, w, d, round }: Foot): Foot => ({ x: x + hair / 2, y: y + hair / 2, w: w - hair, d: d - hair, round });
+  const [from, to] = closest(less(a), less(b));
+  return Math.hypot(from[0] - to[0], from[1] - to[1]) < 0.01;
 }
 
 export function areaOf(points: readonly Point[]): number {

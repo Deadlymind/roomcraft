@@ -2,7 +2,7 @@
 // the list of furniture beside it, and the view in 3D on a second page.
 import type { PDFFont, PDFImage, PDFPage, Color } from "pdf-lib";
 import { rtl } from "@/i18n";
-import { barLength, pointsPerCm, scaleFor } from "@/room/scale";
+import { barLength, pointsPerCm, rulers, scaleFor } from "@/room/scale";
 import { lettersFor, tileOf } from "./letters";
 import { ink, type Sheet } from "./sheet";
 
@@ -10,9 +10,12 @@ type PdfRow = { number: string; name: string; size: string; count: string };
 type PdfContent = {
   lang: string;
   title: string;
+  paper: keyof typeof papers;
+  /** What the room is measured in. It decides which ruler the scale is on. */
+  unit: keyof typeof rulers;
   /** Lines under the title: size of the room, floor, time of the sun. */
   facts: string[];
-  /** For a scale such as 1:50. */
+  /** For a scale such as 1:50, given as 50. */
   scaleText: (scale: number) => string;
   /** For the length of the scale bar in centimetres. */
   barText: (cm: number) => string;
@@ -27,13 +30,16 @@ type PdfContent = {
   view: { image: Blob; width: number; height: number; text: string } | null;
 };
 
-const page = { w: 841.89, h: 595.28 };
+/** Sheets on their side, in points. */
+const papers = { a4: { w: 841.89, h: 595.28 }, letter: { w: 792, h: 612 } } as const;
 const margin = 34;
 const muted = "#5b6f67";
 const hair = "#b9c4be";
 
 export async function pdf(content: PdfContent): Promise<Blob> {
   const { PDFDocument, PDFHexString, PDFName, PDFOperator, PDFOperatorNames, StandardFonts, degrees, endMarkedContent, rgb } = await import("pdf-lib");
+  const page = papers[content.paper];
+  const ruler = rulers[content.unit];
   const doc = await PDFDocument.create();
   doc.setTitle(content.title);
   doc.setLanguage(content.lang);
@@ -41,7 +47,9 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   doc.setProducer("RoomCraft");
   const fonts: [regular: PDFFont, bold: PDFFont] = [await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold)];
   const known = new Set(fonts[0].getCharacterSet());
-  const written = (text: string): boolean => Array.from(text).every((char) => known.has(char.codePointAt(0) ?? 0));
+  /** Without the marks that keep numbers in order in a sentence from right to left. A size alone needs none. */
+  const plain = (text: string): string => text.replace(/[\u2066\u2069]/g, "");
+  const written = (text: string): boolean => Array.from(plain(text)).every((char) => known.has(char.codePointAt(0) ?? 0));
   const color = (value: string): Color => rgb(Number.parseInt(value.slice(1, 3), 16) / 255, Number.parseInt(value.slice(3, 5), 16) / 255, Number.parseInt(value.slice(5, 7), 16) / 255);
 
   /** Texts in scripts that the letters of a PDF don't have, as pictures that can still be copied as text. */
@@ -59,12 +67,12 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   };
 
   type Ink = { bold?: boolean; color?: string };
-  const widthOf = (text: string, size: number, { bold = false, color: tone = ink }: Ink = {}): number => (written(text) ? fonts[bold ? 1 : 0].widthOfTextAtSize(text, size) : (tiles.get(`${text}|${bold}|${tone}`)?.width ?? 0) * size);
+  const widthOf = (text: string, size: number, { bold = false, color: tone = ink }: Ink = {}): number => (written(text) ? fonts[bold ? 1 : 0].widthOfTextAtSize(plain(text), size) : (tiles.get(`${text}|${bold}|${tone}`)?.width ?? 0) * size);
   /** Writes a line from its left end, turned around that point. Coordinates are those of the PDF: y goes up. */
   const write = (on: PDFPage, text: string, x: number, y: number, size: number, look: Ink = {}, turn = 0) => {
     const { bold = false, color: tone = ink } = look;
     if (written(text)) {
-      on.drawText(text, { x, y, size, font: fonts[bold ? 1 : 0], color: color(tone), rotate: degrees(turn) });
+      on.drawText(plain(text), { x, y, size, font: fonts[bold ? 1 : 0], color: color(tone), rotate: degrees(turn) });
       return;
     }
     const tile = tiles.get(`${text}|${bold}|${tone}`);
@@ -87,8 +95,9 @@ export async function pdf(content: PdfContent): Promise<Blob> {
 
   // The plan
   const space = { w: page.w - margin * 2, h: page.h - margin * 2 - 74 };
-  const scale = scaleFor((unit) => content.sheet(unit).box, space);
+  const scale = scaleFor((unit) => content.sheet(unit).box, space, ruler);
   const cm = pointsPerCm(scale);
+  const bar = barLength(content.wide, ruler);
   const sheet = content.sheet(1 / cm);
   const drawn = { w: sheet.box.w * cm, h: sheet.box.d * cm };
   const gap = 24;
@@ -100,7 +109,7 @@ export async function pdf(content: PdfContent): Promise<Blob> {
     ...sheet.marks.flatMap((one) => (one.type === "text" ? [{ text: one.text, bold: Boolean(one.bold), color: one.color }] : [])),
     { text: content.title, bold: true, color: ink },
     { text: content.north.letter, bold: true, color: ink },
-    ...[content.scaleText(scale), content.barText(barLength(content.wide)), ...content.facts, content.heads.name, content.heads.size, content.heads.count, content.empty, content.view?.text ?? ""].map((text) => ({ text, bold: false, color: muted })),
+    ...[content.scaleText(scale), content.barText(bar), ...content.facts, content.heads.name, content.heads.size, content.heads.count, content.empty, content.view?.text ?? ""].map((text) => ({ text, bold: false, color: muted })),
     ...content.rows.flatMap((row) => [row.name, row.size, row.count, row.number].map((text) => ({ text, bold: false, color: ink }))),
   ]);
 
@@ -133,7 +142,6 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   content.facts.forEach((text, index) => {
     cell(first, text, whole, { from: 0, w: space.w * 0.6 }, foot - 38 - index * 11.5, 8.5, { color: muted });
   });
-  const bar = barLength(content.wide);
   const barX = rtl() ? margin : page.w - margin - bar * cm;
   for (let i = 0; i < 4; i += 1) first.drawRectangle({ x: barX + (i * bar * cm) / 4, y: foot - 16, width: (bar * cm) / 4, height: 4, color: color(i % 2 ? "#ffffff" : ink), borderColor: color(ink), borderWidth: 0.6 });
   cell(first, content.barText(bar), { x: barX, w: bar * cm }, { from: 0, w: bar * cm, end: true }, foot - 27, 8.5, { color: muted });
@@ -147,7 +155,12 @@ export async function pdf(content: PdfContent): Promise<Blob> {
   write(first, content.north.letter, arrow.x + Math.sin(north) * 21 - widthOf(content.north.letter, 9, { bold: true }) / 2, arrow.y + Math.cos(north) * 21 - 3, 9, { bold: true });
 
   // The list
-  const columns = (w: number) => ({ number: { from: 0, w: 16 }, name: { from: 19, w: w - 19 - 84 - 24 }, count: { from: w - 84 - 21, w: 21, end: true }, size: { from: w - 80, w: 80, end: true } });
+  /** The sizes get as much room as the longest of them and what stands above them, so that both stay as large as the names. */
+  const wanted = Math.max(80, widthOf(content.heads.size, 8), ...content.rows.map((row) => widthOf(row.size, 9)));
+  const columns = (w: number) => {
+    const size = Math.min(wanted + 1, w * 0.42);
+    return { number: { from: 0, w: 16 }, name: { from: 19, w: w - size - 47 }, count: { from: w - size - 25, w: 21, end: true }, size: { from: w - size, w: size, end: true } };
+  };
   const high = 14.5;
   const table = (on: PDFPage, box: { x: number; w: number }, rows: readonly PdfRow[]): void => {
     const at = columns(box.w);

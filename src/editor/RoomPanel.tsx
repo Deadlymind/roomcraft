@@ -1,11 +1,12 @@
 "use client";
 // The empty room: how large it is, what it is made of, and where its doors and windows are.
 import { t } from "@/i18n";
-import { cm, area } from "@/drawing/units";
+import { area, length, pieceSize } from "@/drawing/units";
 import { floors, nameOfColor, walls } from "@/room/colors";
 import { limits, type OpeningKind, openingKinds, type Pattern, patterns, type Side } from "@/room/plan";
+import { choose, grid, type Unit, unit } from "@/settings";
 import { useLocale } from "@/use-locale";
-import { Colors, Pick, Slider } from "./fields";
+import { Colors, LengthSlider, Pick } from "./fields";
 import { Layouts } from "./Toolbar";
 import type { RoomState } from "./useRoom";
 
@@ -29,9 +30,18 @@ export function RoomPanel({ room, comparing, onCompare, onOpening }: Props) {
   return (
     <>
       <h2 data-user-content="">{t("Room, {area}", { area: area(plan.w * plan.d) })}</h2>
-      <Slider label="Width" value={shell.w} min={limits.side[0]} max={limits.side[1]} onChange={size("w")} />
-      <Slider label="Depth" value={shell.d} min={limits.side[0]} max={limits.side[1]} onChange={size("d")} />
-      <Slider label="Height" value={shell.h} min={limits.height[0]} max={limits.height[1]} onChange={size("h")} />
+      <LengthSlider label="Width" value={shell.w} min={limits.side[0]} max={limits.side[1]} onChange={size("w")} />
+      <LengthSlider label="Depth" value={shell.d} min={limits.side[0]} max={limits.side[1]} onChange={size("d")} />
+      <LengthSlider label="Height" value={shell.h} min={limits.height[0]} max={limits.height[1]} onChange={size("h")} />
+      <Pick<Unit>
+        label="Measures"
+        value={unit()}
+        options={[
+          { value: "cm", label: t("Centimetres") },
+          { value: "in", label: t("Feet and inches") },
+        ]}
+        onChange={(next) => choose({ unit: next })}
+      />
       <Pick<Pattern>
         label="Floor"
         className="swatches"
@@ -64,7 +74,7 @@ export function RoomPanel({ room, comparing, onCompare, onOpening }: Props) {
                 data-user-content=""
               >
                 <strong>{t(one.kind)}</strong>
-                <span>{`${t(sideNames[one.side])}, ${cm(one.w, one.h)}`}</span>
+                <span>{`${t(sideNames[one.side])}, ${pieceSize(one.w, one.h)}`}</span>
               </button>
             </li>
           ))}
@@ -90,7 +100,7 @@ export function RoomPanel({ room, comparing, onCompare, onOpening }: Props) {
       </section>
       <label className="check">
         <input type="checkbox" checked={room.snap} onChange={(event) => room.setSnap(event.currentTarget.checked)} />
-        <span>Pull dragged pieces to walls, neighbours and steps of 5 cm</span>
+        <span data-user-content="">{t("Pull dragged pieces to walls, neighbours and steps of {step}", { step: length(grid().pull) })}</span>
       </label>
       <div className="phone-only">
         <Layouts room={room} comparing={comparing} onCompare={onCompare} />

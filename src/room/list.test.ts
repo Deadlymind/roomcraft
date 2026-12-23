@@ -4,7 +4,7 @@ import { floors, nameOfColor, paintsFor, walls } from "./colors";
 import { csv, listOf, separatorFor } from "./list";
 import { piece, planOf } from "./plan";
 import { sample } from "./samples";
-import { barLength, pointsPerCm, scaleFor } from "./scale";
+import { barLength, pointsPerCm, rulers, scaleFor } from "./scale";
 
 describe("the list of furniture", () => {
   it("puts equal pieces on one line and leaves out walls", () => {
@@ -24,6 +24,11 @@ describe("the shopping list as a file", () => {
   it("quotes what needs it", () => {
     expect(csv([["Name", "Size"], ['A "good" chair', 46], ["one,two", 1]])).toBe('\uFEFFName,Size\r\n"A ""good"" chair",46\r\n"one,two",1\r\n');
     expect(csv([["a;b", "c,d"]], ";")).toBe('\uFEFF"a;b";c,d\r\n');
+  });
+
+  it("writes numbers with a comma where the columns are parted by semicolons", () => {
+    expect(csv([["Sofa", 84.5, 36]], ";")).toBe("\uFEFFSofa;84,5;36\r\n");
+    expect(csv([["Sofa", 84.5, 36]])).toBe("\uFEFFSofa,84.5,36\r\n");
   });
 
   it("does not let a name act as a formula", () => {
@@ -54,6 +59,17 @@ describe("the scale of a drawing", () => {
     expect(barLength(720)).toBe(200);
     expect(barLength(150)).toBe(50);
     expect(barLength(1200)).toBe(300);
+  });
+
+  it("is one of an architect's scale for feet and inches", () => {
+    const space = { w: 700, h: 420 };
+    // 720 cm are 23.62 feet: at 3/8 inch to the foot 8.86 inches or 638 points, at 1/2 inch 850.
+    expect(scaleFor(() => ({ w: 720, d: 440 }), space, rulers.in)).toBe(32);
+    expect(scaleFor(() => ({ w: 1200, d: 1200 }), space, rulers.in)).toBe(96);
+    // Whole feet of paper inches: 1 inch, 3/4, 1/2, 3/8, 1/4, 3/16, 1/8, 3/32 and 1/16 to the foot.
+    expect(rulers.in.scales.map((one) => 12 / one)).toEqual([1, 0.75, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.09375, 0.0625]);
+    expect(barLength(720, rulers.in) / 30.48).toBeCloseTo(5, 6);
+    expect(barLength(300, rulers.in) / 30.48).toBeCloseTo(3, 6);
   });
 });
 

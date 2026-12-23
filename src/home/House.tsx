@@ -1,7 +1,7 @@
 "use client";
 // Four rooms as one house, cut open. Each is drawn by the painter and leads into the editor.
 import { useMemo } from "react";
-import { clock, metres } from "@/drawing/units";
+import { clock, span } from "@/drawing/units";
 import { plural, t } from "@/i18n";
 import { planOf } from "@/room/plan";
 import { sample, type SampleName } from "@/room/samples";
@@ -9,12 +9,14 @@ import { sunAt } from "@/room/sun";
 import { sectionCamera } from "@/scene/camera";
 import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
 
 function Room({ name, time }: { name: SampleName; time: number }) {
   useLocale();
   const [frame, size] = useSize<HTMLDivElement>();
-  const doc = useMemo(() => sample(name), [name]);
+  const ruler = grid();
+  const doc = useMemo(() => sample(name, undefined, name, ruler), [name, ruler]);
   const plan = useMemo(() => planOf(doc), [doc]);
   const picture = useMemo<Picture | null>(() => {
     if (!size) return null;
@@ -33,7 +35,7 @@ function Room({ name, time }: { name: SampleName; time: number }) {
       </div>
       <span className="house-label">
         <strong>{t(name)}</strong>
-        <span data-user-content="">{`${t("{width} by {depth}", { width: metres(plan.w), depth: metres(plan.d) })}, ${plural(plan.items.length, "{count} piece", "{count} pieces")}`}</span>
+        <span data-user-content="">{`${t("{width} by {depth}", { width: span(plan.w), depth: span(plan.d) })}, ${plural(plan.items.length, "{count} piece", "{count} pieces")}`}</span>
       </span>
     </a>
   );

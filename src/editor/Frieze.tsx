@@ -2,12 +2,13 @@
 // The catalogue: every piece as a drawing, all to one scale, standing on one floor.
 import { useEffect, useRef, useState } from "react";
 import { OpeningFront, Silhouette } from "@/drawing/pieces";
-import { cm } from "@/drawing/units";
+import { pieceSize } from "@/drawing/units";
 import { t } from "@/i18n";
 import { catalog, type Group, groups, type Kind, kinds, titleOf } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
-import { openingSize } from "@/room/openings";
-import { type OpeningKind, openingKinds } from "@/room/plan";
+import { newSize } from "@/room/openings";
+import { fresh, type OpeningKind, openingKinds } from "@/room/plan";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
 import type { Locate } from "./RoomView";
 
@@ -27,6 +28,16 @@ type Props = {
   carry: { to: (kind: Kind, spot: Point | null, more?: { name: string }) => void; drop: () => void };
   locate: Locate;
 };
+
+/** How large something is when it is added. */
+function sizeOf(kind: Kind): string {
+  const { w, d, h } = fresh(kind, 0, grid());
+  return pieceSize(w, d, h);
+}
+function openingOf(kind: OpeningKind): string {
+  const { w, h } = newSize(kind, grid());
+  return pieceSize(w, h);
+}
 
 const isRtl = (element: Element): boolean => getComputedStyle(element).direction === "rtl";
 
@@ -128,81 +139,83 @@ export function Frieze({ onAdd, onOpening, onOwn, onOwned, carry, locate }: Prop
   };
 
   return (
-    <section className="frieze" aria-label="Furniture">
-      <div className="frieze-groups">
-        {groups.map((group) => (
-          <button key={group} type="button" aria-current={here === group ? "true" : undefined} onClick={() => go(group)}>
-            {group}
-          </button>
-        ))}
-      </div>
-      <div className="frieze-row" ref={row} role="toolbar" aria-label={t("Pieces to add")} aria-orientation="horizontal" tabIndex={-1} onKeyDown={walk}>
-        <ul>
-          <li>
-            <button
-              type="button"
-              data-kind="Box"
-              tabIndex={reached === "Box" ? 0 : -1}
-              title={t("Add a piece with your own name and size")}
-              onPointerDown={lift("Box")}
-              onClick={() => {
-                if (!dragged.current) onOwn();
-                dragged.current = false;
-              }}
-            >
-              <span className="frieze-stand" style={{ height: tallest * scale }}>
-                <svg className="own-piece" width="40" height="36" viewBox="0 0 40 36" aria-hidden="true">
-                  <path d="M1 36V1H39V36" strokeDasharray="5 4" />
-                  <path d="M20 11V26M12.5 18.5H27.5" />
-                </svg>
-              </span>
-              <span>Your own piece</span>
+    <>
+      <section className="frieze" aria-label="Furniture">
+        <div className="frieze-groups">
+          {groups.map((group) => (
+            <button key={group} type="button" aria-current={here === group ? "true" : undefined} onClick={() => go(group)}>
+              {group}
             </button>
-          </li>
-        </ul>
-        {groups.map((group) => (
-          <ul key={group} data-group={group} aria-label={t(group)}>
-            {group === building &&
-              openingKinds.map((kind) => (
-                <li key={kind}>
-                  <button type="button" data-kind={kind} tabIndex={reached === kind ? 0 : -1} title={`${t(kind)}, ${cm(openingSize[kind].w, openingSize[kind].h)}`} onClick={() => onOpening(kind)}>
-                    <span className="frieze-stand" style={{ height: tallest * scale }}>
-                      <OpeningFront kind={kind} scale={scale} />
-                    </span>
-                    <span>{kind}</span>
-                  </button>
-                </li>
-              ))}
-            {kinds
-              .filter((kind) => catalog[kind].group === group && kind !== "Box")
-              .map((kind) => (
-                <li key={kind}>
-                  <button
-                    type="button"
-                    data-kind={kind}
-                    tabIndex={reached === kind ? 0 : -1}
-                    title={`${t(titleOf(kind))}, ${cm(...catalog[kind].size)}`}
-                    onPointerDown={lift(kind)}
-                    onClick={() => {
-                      if (!dragged.current) onAdd(kind);
-                      dragged.current = false;
-                    }}
-                  >
-                    <span className={kind === "Hanging lamp" ? "frieze-stand hangs" : "frieze-stand"} style={{ height: tallest * scale }}>
-                      <Silhouette kind={kind} scale={scale} />
-                    </span>
-                    <span>{titleOf(kind)}</span>
-                  </button>
-                </li>
-              ))}
+          ))}
+        </div>
+        <div className="frieze-row" ref={row} role="toolbar" aria-label={t("Pieces to add")} aria-orientation="horizontal" tabIndex={-1} onKeyDown={walk}>
+          <ul>
+            <li>
+              <button
+                type="button"
+                data-kind="Box"
+                tabIndex={reached === "Box" ? 0 : -1}
+                title={t("Add a piece with your own name and size")}
+                onPointerDown={lift("Box")}
+                onClick={() => {
+                  if (!dragged.current) onOwn();
+                  dragged.current = false;
+                }}
+              >
+                <span className="frieze-stand" style={{ height: tallest * scale }}>
+                  <svg className="own-piece" width="40" height="36" viewBox="0 0 40 36" aria-hidden="true">
+                    <path d="M1 36V1H39V36" strokeDasharray="5 4" />
+                    <path d="M20 11V26M12.5 18.5H27.5" />
+                  </svg>
+                </span>
+                <span>Your own piece</span>
+              </button>
+            </li>
           </ul>
-        ))}
-      </div>
+          {groups.map((group) => (
+            <ul key={group} data-group={group} aria-label={t(group)}>
+              {group === building &&
+                openingKinds.map((kind) => (
+                  <li key={kind}>
+                    <button type="button" data-kind={kind} tabIndex={reached === kind ? 0 : -1} title={`${t(kind)}, ${openingOf(kind)}`} onClick={() => onOpening(kind)}>
+                      <span className="frieze-stand" style={{ height: tallest * scale }}>
+                        <OpeningFront kind={kind} scale={scale} />
+                      </span>
+                      <span>{kind}</span>
+                    </button>
+                  </li>
+                ))}
+              {kinds
+                .filter((kind) => catalog[kind].group === group && kind !== "Box")
+                .map((kind) => (
+                  <li key={kind}>
+                    <button
+                      type="button"
+                      data-kind={kind}
+                      tabIndex={reached === kind ? 0 : -1}
+                      title={`${t(titleOf(kind))}, ${sizeOf(kind)}`}
+                      onPointerDown={lift(kind)}
+                      onClick={() => {
+                        if (!dragged.current) onAdd(kind);
+                        dragged.current = false;
+                      }}
+                    >
+                      <span className={kind === "Hanging lamp" ? "frieze-stand hangs" : "frieze-stand"} style={{ height: tallest * scale }}>
+                        <Silhouette kind={kind} scale={scale} />
+                      </span>
+                      <span>{titleOf(kind)}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          ))}
+        </div>
+      </section>
       {ghost && (
         <div className="ghost" style={{ left: ghost.x, top: ghost.y }}>
           <Silhouette kind={ghost.kind} scale={0.6} />
         </div>
       )}
-    </section>
+    </>
   );
 }

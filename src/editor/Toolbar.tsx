@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { addLayout } from "@/room/edit";
 import { limits } from "@/room/plan";
+import { choose, type Paper, paper } from "@/settings";
 import { useLocale } from "@/use-locale";
 import { Drop } from "./Drop";
 import { Pick } from "./fields";
@@ -77,6 +78,15 @@ function Downloads({ files }: { files: Files }) {
           return (
             <>
               {row(<PenTool {...look} />, t("PDF"), t("The plan to scale, the list of pieces and a view of the room"), files.pdf, busy === "pdf")}
+              <Pick<Paper>
+                label="Paper of the PDF"
+                value={paper()}
+                options={[
+                  { value: "a4", label: "A4" },
+                  { value: "letter", label: "US Letter" },
+                ]}
+                onChange={(next) => choose({ paper: next })}
+              />
               {row(<Image {...look} />, t("Picture"), t("The view you see now, as a PNG"), files.picture, busy === "picture")}
               {row(<Box {...look} />, t("3D model"), t("A GLB file for Blender and other 3D programs"), files.model, busy === "model")}
               {row(<ShoppingBasket {...look} />, t("Shopping list"), t("A CSV table with all sizes"), files.list)}

@@ -2,14 +2,16 @@
 // The workspace: the room large, the plan beside it, the sun on the sill and the furniture on its shelf.
 import { Armchair, ArrowLeftRight, List, Plus, Scan, Sun as SunIcon } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { clock } from "@/drawing/units";
+import { clock, length } from "@/drawing/units";
 import { t } from "@/i18n";
 import { type Command, toast, useCommands, useIntake } from "@/kit";
 import { sunny } from "@/room/catalog";
 import { inspect } from "@/room/checks";
 import { openRoom, RoomError } from "@/room/doc";
 import { keepLayout } from "@/room/edit";
+import { near } from "@/room/measure";
 import { patchesOf, sunAt, sunOn } from "@/room/sun";
+import { grid } from "@/settings";
 import { useLocale } from "@/use-locale";
 import { Compare } from "./Compare";
 import { Frieze } from "./Frieze";
@@ -128,12 +130,18 @@ export function Workspace() {
       return;
     }
     // It lies across the middle of the room at first, where both ends are in view.
-    room.setTape({ a: [Math.round(plan.w * 0.3), Math.round(plan.d * 0.62)], b: [Math.round(plan.w * 0.7), Math.round(plan.d * 0.62)] });
+    const { fine } = grid();
+    const y = near(plan.d * 0.62, fine);
+    room.setTape({ a: [near(plan.w * 0.3, fine), y], b: [near(plan.w * 0.7, fine), y] });
   };
   /** Opens the panel where a new piece gets its name and size. */
   const name = () => {
     setTab("piece");
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-field="name"]')?.select());
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLInputElement>('[data-field="name"]');
+      field?.focus();
+      field?.select();
+    });
   };
   const own = () => {
     if (room.add("Box", { name: t("My piece") })) name();
@@ -141,12 +149,12 @@ export function Workspace() {
 
   const picked = Boolean(item || opening);
   /** The arrow keys move what is selected. When nothing is, they turn the room, or whoever stands in it. */
-  const arrows = (id: string, title: string, keys: string[], far: number, when = true): Command => {
+  const arrows = (id: string, title: string, keys: string[], far = false, when = true): Command => {
     const run = () => {
       const way = arrowKeys[pressed.current];
       if (!way) return;
       const [dx, dy] = way;
-      if (room.choice && picked) room.nudge(room.choice, dx * far, dy * far);
+      if (room.choice && picked) room.nudge(room.choice, dx, dy, far);
       else if (look.view === "inside") {
         if (dx) look.turnHead(dx * 6, 0);
         else look.stride(-dy * 25);
@@ -155,6 +163,7 @@ export function Workspace() {
     return { id, title, group: t("Move and look"), keys, run, onlyKeys: true, when };
   };
   const [file, change, view] = [t("Room"), t("Change"), t("View")];
+  const leap = length(grid().leap);
   useCommands([
     { id: "pdf", title: t("Download PDF"), group: file, keys: "mod+s", run: files.pdf },
     { id: "picture", title: t("Download picture"), group: file, run: files.picture, also: "png image" },
@@ -178,10 +187,10 @@ export function Workspace() {
     { id: "ways", title: t("Walkways: show how wide the ways are"), group: view, run: () => setShowWays(!showWays) },
     { id: "compare", title: t("Compare the two layouts"), group: view, run: () => setComparing(!comparing), when: doc.layouts.length > 1 },
     { id: "reset", title: t("Reset view"), group: view, keys: "home", run: look.reset },
-    arrows("aside", t("Move the piece sideways, or look round"), ["arrowleft", "arrowright"], 1),
-    arrows("along", t("Move the piece up and down, or look from higher and lower"), ["arrowup", "arrowdown"], 1),
-    arrows("aside-far", t("Move the piece sideways by 10 cm"), ["shift+arrowleft", "shift+arrowright"], 10, picked),
-    arrows("along-far", t("Move the piece up and down by 10 cm"), ["shift+arrowup", "shift+arrowdown"], 10, picked),
+    arrows("aside", t("Move the piece sideways, or look round"), ["arrowleft", "arrowright"]),
+    arrows("along", t("Move the piece up and down, or look from higher and lower"), ["arrowup", "arrowdown"]),
+    arrows("aside-far", t("Move the piece sideways by {step}", { step: leap }), ["shift+arrowleft", "shift+arrowright"], true, picked),
+    arrows("along-far", t("Move the piece up and down by {step}", { step: leap }), ["shift+arrowup", "shift+arrowdown"], true, picked),
   ]);
 
   const switchTab = (event: React.KeyboardEvent<HTMLDivElement>) => {

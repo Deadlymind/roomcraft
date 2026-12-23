@@ -1,6 +1,7 @@
 // A room: its shell, its openings and the pieces in it, and how pieces are moved, turned and placed.
 import { catalog, type Kind, roleOf } from "./catalog";
-import { clamp, meets, type Rect } from "./geometry";
+import { clamp, type Foot, meets, type Rect, shares } from "./geometry";
+import { type Grid, halved, metric, near, tidy } from "./measure";
 
 export const sides = ["top", "right", "bottom", "left"] as const;
 /** A wall, named after where it is on the plan. */
@@ -69,6 +70,8 @@ export function footprint(item: Pick<Item, "w" | "d" | "angle">): { w: number; d
   return item.angle % 180 === 0 ? { w: item.w, d: item.d } : { w: item.d, d: item.w };
 }
 export const rectOf = (item: Item): Rect => ({ x: item.x, y: item.y, ...footprint(item) });
+/** The same as it really is: an oval for a round table. */
+export const footOf = (item: Item): Foot => ({ ...rectOf(item), round: catalog[item.kind].round });
 
 export function piece(kind: Kind, id: number, x: number, y: number, angle = 0, more: Partial<Item> = {}): Item {
   const [w, d, h] = catalog[kind].size;
@@ -81,12 +84,12 @@ export function fit(item: Item, room: Pick<Shell, "w" | "d"> & { h?: number }): 
   const tall = room.h ?? 260;
   const next = {
     ...item,
-    w: clamp(item.w, limits.piece[0], turned ? room.d : room.w),
-    d: clamp(item.d, limits.piece[0], turned ? room.w : room.d),
-    h: item.kind === "Wall block" ? tall : clamp(item.h, 1, tall),
+    w: tidy(clamp(item.w, limits.piece[0], turned ? room.d : room.w)),
+    d: tidy(clamp(item.d, limits.piece[0], turned ? room.w : room.d)),
+    h: item.kind === "Wall block" ? tall : tidy(clamp(item.h, 1, tall)),
   };
   const size = footprint(next);
-  return { ...next, x: clamp(item.x, 0, room.w - size.w), y: clamp(item.y, 0, room.d - size.d) };
+  return { ...next, x: tidy(clamp(item.x, 0, room.w - size.w)), y: tidy(clamp(item.y, 0, room.d - size.d)) };
 }
 
 /** The strip where the backrest of a chair stands. */
@@ -102,13 +105,13 @@ function backOf(item: Item): Rect {
 function tucked(a: Item, b: Item): boolean {
   const [chair, table] = roleOf(a.kind) === "chair" ? [a, b] : [b, a];
   if (roleOf(chair.kind) !== "chair" || roleOf(table.kind) !== "table" || table.h < 60) return false;
-  return chair.kind === "Ottoman" ? chair.h < table.h - 4 : !meets(backOf(chair), rectOf(table));
+  return chair.kind === "Ottoman" ? chair.h < table.h - 4 : !shares(backOf(chair), footOf(table));
 }
 
 /** Whether two pieces are in each other's way. */
 export function overlaps(a: Item, b: Item): boolean {
   if (a.id === b.id || roleOf(a.kind) === "flat" || roleOf(b.kind) === "flat") return false;
-  return meets(rectOf(a), rectOf(b)) && !tucked(a, b);
+  return shares(footOf(a), footOf(b)) && !tucked(a, b);
 }
 
 /** A quarter turn clockwise around the centre. The same piece comes back when there is no room to turn it. */
@@ -117,9 +120,9 @@ export function turn(item: Item, room: Pick<Shell, "w" | "d"> & { h?: number }):
   const next = { ...item, angle: (item.angle + 90) % 360 };
   const size = footprint(next);
   if (size.w > room.w || size.d > room.d) return item;
-  // Pair opposite half-centimetre roundings so four turns don't drift.
-  const round = next.angle % 180 ? Math.ceil : Math.floor;
-  return fit({ ...next, x: round(item.x + (before.w - size.w) / 2), y: round(item.y + (before.d - size.d) / 2) }, room);
+  // Odd halves go one way and come back the other way, so four turns don't drift.
+  const up = next.angle % 180 !== 0;
+  return fit({ ...next, x: item.x + halved(before.w - size.w, up), y: item.y + halved(before.d - size.d, up) }, room);
 }
 
 export function freeId(list: readonly { id: number }[]): number {
@@ -132,16 +135,24 @@ export function freeId(list: readonly { id: number }[]): number {
   return id;
 }
 
+/** A piece from the catalogue. Whoever measures in inches gets whole ones. */
+export function fresh(kind: Kind, id: number, grid: Grid = metric): Item {
+  const [w, d, h] = catalog[kind].size.map((side) => near(side, grid.step));
+  return piece(kind, id, 0, 0, 0, { w, d, h });
+}
+
+type Placing = { /** The piece that this one is a copy of. */ copy?: Item; /** Floor that stays free when that is possible. */ avoid?: readonly Rect[]; grid?: Grid };
+
 /** Finds the free spot nearest to the middle of the room, or nearest to the piece it is a copy of. */
-export function place(room: Plan, kind: Kind, copy?: Item, avoid: readonly Rect[] = []): Item {
+export function place(room: Plan, kind: Kind, { copy, avoid = [], grid = metric }: Placing = {}): Item {
   const id = freeId(room.items);
-  const original: Item = copy ? { ...copy, id } : piece(kind, id, 0, 0, 0, kind === "Wall block" ? { color: room.wall } : {});
+  const original: Item = copy ? { ...copy, id } : { ...fresh(kind, id, grid), ...(kind === "Wall block" && { color: room.wall }) };
   const sideways = !copy && (original.w > room.w || original.d > room.d) && original.d <= room.w && original.w <= room.d;
   const candidate = fit(sideways ? { ...original, angle: 90 } : original, room);
   const { w, d } = footprint(candidate);
   const wantX = copy ? copy.x : (room.w - w) / 2;
   const wantY = copy ? copy.y : (room.d - d) / 2;
-  const fallback = fit({ ...candidate, x: Math.round(wantX), y: Math.round(wantY) }, room);
+  const fallback = fit(copy ? { ...candidate, x: wantX, y: wantY } : { ...candidate, x: near(wantX, grid.fine), y: near(wantY, grid.fine) }, room);
   const flat = roleOf(kind) === "flat";
   const search = (zones: readonly Rect[]): Item | undefined => {
     // The closest free position lies at the target, at a wall or at the edge of something.
@@ -160,7 +171,7 @@ export function place(room: Plan, kind: Kind, copy?: Item, avoid: readonly Rect[
         if (copy && x === copy.x && y === copy.y && (w < room.w || d < room.d)) continue;
         const far = (x - wantX) ** 2 + (y - wantY) ** 2;
         if (far >= best) continue;
-        const here = { ...candidate, x, y };
+        const here = { ...candidate, x: tidy(x), y: tidy(y) };
         if (room.items.some((one) => overlaps(one, here))) continue;
         if (!flat && zones.some((zone) => meets(zone, rectOf(here)))) continue;
         found = here;
@@ -172,9 +183,9 @@ export function place(room: Plan, kind: Kind, copy?: Item, avoid: readonly Rect[
   return (avoid.length ? search(avoid) : undefined) ?? search([]) ?? fallback;
 }
 
-/** Where a dragged piece comes to rest: walls and neighbours pull a little, otherwise it steps by 5 cm. */
-export function settle(item: Item, room: Plan, x: number, y: number, snap: boolean): Item {
-  const free = fit({ ...item, x: Math.round(x), y: Math.round(y) }, room);
+/** Where a dragged piece comes to rest: walls and neighbours pull a little, otherwise it steps by 5 cm, or by 2 inches. */
+export function settle(item: Item, room: Plan, x: number, y: number, snap: boolean, grid: Grid = metric): Item {
+  const free = fit({ ...item, x: near(x, grid.fine), y: near(y, grid.fine) }, room);
   if (!snap) return free;
   const { w, d } = footprint(item);
   const pull = 5;
@@ -188,8 +199,8 @@ export function settle(item: Item, room: Plan, x: number, y: number, snap: boole
       if (free.x < r.x + r.w + 40 && free.x + w > r.x - 40) ys.push(r.y, r.y + r.d - d, r.y + r.d, r.y - d);
     }
   const nearest = (at: number, list: number[]) => {
-    const near = list.reduce((best, one) => (Math.abs(one - at) < Math.abs(best - at) ? one : best), list[0]);
-    return Math.abs(near - at) <= pull ? near : Math.round(at / 5) * 5;
+    const edge = list.reduce((best, one) => (Math.abs(one - at) < Math.abs(best - at) ? one : best), list[0]);
+    return Math.abs(edge - at) <= pull ? edge : near(at, grid.pull);
   };
   return fit({ ...item, x: nearest(free.x, xs), y: nearest(free.y, ys) }, room);
 }

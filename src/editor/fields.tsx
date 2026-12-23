@@ -1,19 +1,23 @@
 "use client";
 // The controls of the inspector.
 import { useEffect, useId, useRef, useState } from "react";
-import { digital, readTime } from "@/drawing/units";
+import { digital, fieldText, length, pieceSize, readLength, readTime } from "@/drawing/units";
 import { t } from "@/i18n";
+import { toast } from "@/kit";
 import { nameOfColor } from "@/room/colors";
 import { clamp } from "@/room/geometry";
+import { beyond, inch, tidy } from "@/room/measure";
+import { grid, unit as unitNow } from "@/settings";
 import { useLocale } from "@/use-locale";
 
-type NumberProps = { label: string; value: number; min: number; max: number; step?: number; unit?: string; quiet?: boolean; onChange: (value: number) => void; className?: string };
+type Range = { label: string; value: number; min: number; max: number; onChange: (value: number) => void };
+type NumberProps = Range & { step?: number; unit?: string; quiet?: boolean; className?: string };
 
 /** Whether somebody is typing, as opposed to pressing the arrows of the field. */
 const typed = (event: Event): boolean => event instanceof InputEvent && /^(insertText|insertComposition|insertFromPaste|delete)/.test(event.inputType);
 
 /** A number that takes effect as soon as the typing stops: "21" on the way to "215" is not a size. */
-export function NumberField({ label, value, min, max, step = 1, unit = "cm", quiet = false, onChange, className = "" }: NumberProps) {
+export function NumberField({ label, value, min, max, step = 1, unit = "", quiet = false, onChange, className = "" }: NumberProps) {
   useLocale();
   const id = useId();
   const [text, setText] = useState<string | null>(null);
@@ -60,6 +64,115 @@ export function NumberField({ label, value, min, max, step = 1, unit = "cm", qui
   );
 }
 
+/** Three ways to write a length, the usual one first. */
+const ways = (feet: boolean) => (feet ? { first: "74\"", second: "6' 2\"", third: "188 cm" } : { first: "188 cm", second: "1.88 m", third: "6' 2\"" });
+
+type LengthProps = Range & { /** Shown in feet and inches where a piece of furniture has only inches. */ long?: boolean; quiet?: boolean; className?: string };
+
+/**
+ * A length, written as people write it: 180, 1,80 m, 6' 2" or 74 in, whichever unit is shown. It takes effect
+ * as soon as the typing stops, and the arrow keys go to the next whole centimetre or inch.
+ */
+export function LengthField({ label, value, min, max, long = false, quiet = false, onChange, className = "" }: LengthProps) {
+  useLocale();
+  const id = useId();
+  const [text, setText] = useState<string | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(pause.current), []);
+  const shown = fieldText(value, long);
+  const feet = unitNow() === "in";
+  const inWords = long ? length : pieceSize;
+  const take = (cm: number) => {
+    const next = tidy(clamp(cm, min, max));
+    if (next !== value) onChange(next);
+  };
+  const leave = () => {
+    clearTimeout(pause.current);
+    setText(null);
+    if (!text?.trim() || text === shown) return;
+    const cm = readLength(text, { min, max });
+    if (cm === null) toast.error(t("“{text}” isn’t a length. Write it like {first}, {second} or {third}.", { text, ...ways(feet) }), { id: "length" });
+    else {
+      // The last half inch or centimetre is lost in what the field itself says is possible.
+      if (cm < min - 0.7 || cm > max + 0.7) toast(t("{name}: from {least} to {most} is possible here.", { name: label, least: inWords(min), most: inWords(max) }), { id: "length" });
+      take(cm);
+    }
+  };
+  return (
+    <div className={`number ${className}`}>
+      <label htmlFor={id} className={quiet ? "unseen" : undefined}>
+        {label}
+      </label>
+      <span className={feet ? "number-box signed" : "number-box"}>
+        <input
+          id={id}
+          type="text"
+          role="spinbutton"
+          inputMode={feet ? "text" : "decimal"}
+          autoComplete="off"
+          spellCheck={false}
+          dir="ltr"
+          maxLength={20}
+          aria-valuenow={tidy(value)}
+          aria-valuemin={tidy(min)}
+          aria-valuemax={tidy(max)}
+          aria-valuetext={inWords(value)}
+          value={text ?? shown}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => {
+            const written = event.currentTarget.value;
+            setText(written);
+            clearTimeout(pause.current);
+            // Feet take longer to write than a number alone.
+            pause.current = setTimeout(
+              () => {
+                const cm = readLength(written, { min, max });
+                if (cm !== null && cm >= min && cm <= max) take(cm);
+              },
+              feet ? 900 : 550,
+            );
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+            if (!way || event.ctrlKey || event.metaKey || event.altKey) return;
+            event.preventDefault();
+            clearTimeout(pause.current);
+            const from = text === null ? value : (readLength(text, { min, max }) ?? value);
+            setText(null);
+            const { step, leap } = grid();
+            take(event.shiftKey ? from + way * leap : beyond(from, step, way));
+          }}
+          onBlur={leave}
+        />
+        {!feet && <i aria-hidden="true">cm</i>}
+      </span>
+    </div>
+  );
+}
+
+/** A length as a slider, with a field beside it. */
+export function LengthSlider({ label, value, min, max, onChange }: Range) {
+  useLocale();
+  const id = useId();
+  const line = unitNow() === "in" ? inch : 1;
+  return (
+    <div className="slider">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="range"
+        min={Math.ceil(min / line)}
+        max={Math.floor(max / line)}
+        value={Math.round(value / line)}
+        onChange={(event) => onChange(tidy(Number(event.currentTarget.value) * line))}
+        aria-valuetext={length(value)}
+      />
+      <LengthField label={label} value={value} min={min} max={max} long quiet onChange={onChange} />
+    </div>
+  );
+}
+
 /** A time of day, written as people write it. It counts as soon as the field is left or Enter is pressed. */
 export function TimeField({ label, value, onChange, className = "" }: { label: string; value: number; onChange: (minutes: number) => void; className?: string }) {
   useLocale();
@@ -67,7 +180,6 @@ export function TimeField({ label, value, onChange, className = "" }: { label: s
   return (
     <input
       type="text"
-      inputMode="numeric"
       autoComplete="off"
       dir="ltr"
       className={className}
@@ -75,6 +187,10 @@ export function TimeField({ label, value, onChange, className = "" }: { label: s
       title={t("Type a time, or use the up and down arrow keys")}
       maxLength={9}
       value={text ?? digital(value)}
+      // Under a finger come the keys with digits.
+      onPointerDown={(event) => {
+        event.currentTarget.inputMode = event.pointerType === "touch" ? "numeric" : "";
+      }}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setText(event.currentTarget.value)}
       onKeyDown={(event) => {

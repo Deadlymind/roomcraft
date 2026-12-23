@@ -4,6 +4,7 @@ import { Menu, Moon, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { useRef } from "react";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { Kit, LoadoutButton } from "@/kit";
 import { LanguageMenu } from "./language";
 import { pages, site } from "./meta";
@@ -39,12 +40,13 @@ function Frame({ children }: { children: React.ReactNode }) {
       </a>
       <header className={editing ? "head slim" : "head"}>
         <a href="/" className="mark" translate="no">
-          <img src="/icon.svg" alt="" width={34} height={34} />
+          <img src={`/kit/icons/${site.id}.svg`} alt="" width={34} height={34} />
           {site.name}
         </a>
         <nav aria-label="Main">
           <Links />
         </nav>
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         <button type="button" className="icon-button menu-button" aria-label="Menu" popoverTarget={menuId}>
@@ -53,6 +55,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <LoadoutButton />
         <nav ref={menu} id={menuId} popover="auto" className="menu" aria-label="Pages">
           <Links all onFollow={() => menu.current?.hidePopover()} />
+          <DesignSwitch here="new" row className="menu-design" />
         </nav>
       </header>
       <main id="content" tabIndex={-1}>

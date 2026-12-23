@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { openRoom, pack, parseRoom, readSaved, RoomError, roomFile } from "./doc";
 import { addLayout } from "./edit";
 import { fromHash, hasRoom, toHash } from "./link";
+import { imperial, inch } from "./measure";
 import { piece } from "./plan";
 import { sample, sampleNames } from "./samples";
 
@@ -18,6 +19,20 @@ describe("room files", () => {
   it.each(sampleNames)("%s comes back as it was", async (name) => {
     const one = { doc: sample(name), time: 613 };
     expect(await openRoom(roomFile(one))).toEqual(one);
+  });
+
+  it.each(sampleNames)("%s comes back as it was in inches, also from a link", async (name) => {
+    const one = { doc: sample(name, undefined, name, imperial), time: 613 };
+    expect(await openRoom(roomFile(one))).toEqual(one);
+    expect(await fromHash(`#${await toHash(one)}`)).toEqual(one);
+  });
+
+  it("may have pieces that decimals push a hair over the wall, but no more", () => {
+    // Two pieces of 33 3/8 inches make 169.55 cm, in a room of 66 3/4 inches: 169.545.
+    const small = (x: number) => file((data) => Object.assign(data, { room: { ...data.room, w: 169.545, openings: [] }, layouts: [[{ ...piece("Desk", 1, x, 0), w: 33.375 * inch }]] }));
+    const { doc } = parseRoom(small(84.78));
+    expect(doc.layouts[0][0].x + doc.layouts[0][0].w).toBeLessThan(doc.shell.w + 0.001);
+    expect(() => parseRoom(small(85.5))).toThrow(RoomError);
   });
 
   it("of a size that no room has are not even read", async () => {

@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import type { Choice, Grip, Hold, Tape } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
-import { tapeButton } from "@/drawing/tape";
-import { cm, whole } from "@/drawing/units";
+import { tapeButton, tapeLength } from "@/drawing/tape";
+import { length, pieceSize } from "@/drawing/units";
 import { t } from "@/i18n";
 import { roleOf } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
@@ -163,8 +163,8 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
       }}
       onPointerLeave={() => setOver(null)}
     >
-      {openings && plan.openings.map((opening) => shape({ type: "opening", id: opening.id }, outlineOfOpening(opening, plan, camera, chosen?.type === "opening" && chosen.id === opening.id), `${t(opening.kind)}, ${cm(opening.w)}`))}
-      {plan.items.map((item) => shape({ type: "item", id: item.id }, outlineOf(item, camera, plan.h), describe?.(item) ?? `${nameOf(item)}, ${cm(item.w, item.d)}`))}
+      {openings && plan.openings.map((opening) => shape({ type: "opening", id: opening.id }, outlineOfOpening(opening, plan, camera, chosen?.type === "opening" && chosen.id === opening.id), `${t(opening.kind)}, ${pieceSize(opening.w)}`))}
+      {plan.items.map((item) => shape({ type: "item", id: item.id }, outlineOf(item, camera, plan.h), describe?.(item) ?? `${nameOf(item)}, ${pieceSize(item.w, item.d)}`))}
       {tape && ends && ends[0][2] > 5 && ends[1][2] > 5 && (
         <g className="floor-tape">
           <path d={`M${ends[0][0]} ${ends[0][1]}L${ends[1][0]} ${ends[1][1]}`} />
@@ -172,7 +172,7 @@ export function Handles({ plan, camera, chosen, hold, label, describedBy, descri
             <circle key={end} data-grip={end} cx={ends[index][0]} cy={ends[index][1]} r="11" {...tapeButton(tape, end, hold)} />
           ))}
           <text x={(ends[0][0] + ends[1][0]) / 2} y={(ends[0][1] + ends[1][1]) / 2 - 10} textAnchor="middle">
-            {t("{size} cm", { size: whole(Math.hypot(tape.b[0] - tape.a[0], tape.b[1] - tape.a[1])) })}
+            {length(tapeLength(tape))}
           </text>
         </g>
       )}

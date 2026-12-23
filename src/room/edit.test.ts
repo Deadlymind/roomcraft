@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addItem, addLayout, addOpening, changeItem, changeOpening, copyItem, keepLayout, removeItem, removeOpening, resizeItem, resizeOn, resizeRoom, withItems } from "./edit";
+import { inch } from "./measure";
 import { type Doc, limits, overlaps, piece, planOf, rectOf } from "./plan";
 import { sample } from "./samples";
 
@@ -55,6 +56,17 @@ describe("editing a room", () => {
     expect(rectOf(wardrobe).x + wardrobe.w).toBe(460);
     expect(chair).toMatchObject({ x: 0, y: 248 });
     expect(table).toMatchObject({ x: 100, y: 100 });
+  });
+
+  it("fills a wall to the end with pieces in inches", () => {
+    // Four of 25 inches along a wall of 100, and the last one stays at its corner when the wall grows.
+    const wide = 25 * inch;
+    const row = [0, 1, 2, 3].map((index) => ({ ...piece("Shelf", index + 1, Number((index * wide).toFixed(2)), 0), w: wide }));
+    const doc = resizeRoom(sample("Empty"), { w: 100 * inch });
+    expect(doc.shell.w).toBe(254);
+    const full = withItems({ ...doc, shell: { ...doc.shell, openings: [] } }, row);
+    for (const a of row) for (const b of row) expect(overlaps(a, b), `${a.id} and ${b.id}`).toBe(false);
+    expect(items(resizeRoom(full, { w: 120 * inch }))[3].x).toBe(Number((95 * inch).toFixed(2)));
   });
 
   it("keeps rooms within their limits and furniture inside", () => {

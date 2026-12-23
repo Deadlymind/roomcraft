@@ -121,7 +121,7 @@ test.describe("on the home page", () => {
     await arrive(page);
     await tabTo(page, page.locator('.hero-stage [data-piece="item 4"]'));
     await press(page, "ArrowLeft", 4);
-    await expect(page.locator("#hero-help")).toHaveText("Only 54 cm to walk through there. A person needs 60.");
+    await expect(page.locator("#hero-help")).toHaveText("Only 54 cm to walk through there. A person needs 60 cm.");
     await expect(page.locator(".hero-stage .mark-label")).toHaveText("54 cm");
     await snap(page, "app-home-narrow");
     await press(page, "ArrowRight", 4);
@@ -209,8 +209,38 @@ test.describe("in the editor", () => {
     await expect(width).toHaveValue("10");
     await width.fill("99999");
     await width.press("Enter");
-    // The chair is turned, so its width runs along the depth of the room.
+    // The chair is turned, so its width runs along the depth of the room. It is not made smaller without a word.
     await expect(width).toHaveValue("440");
+    await expect(message(page, "Width: from 10 cm to 440 cm is possible here.")).toBeVisible();
+  });
+
+  test("a length can be typed the way people write it", async ({ page }) => {
+    await openEditor(page);
+    const width = number(page, "Width");
+    for (const [text, shown] of [
+      ["1,80", "180"],
+      ["150 cm", "150"],
+      ["1.2 m", "120"],
+      // 74 inches are 187.96 cm.
+      ["6' 2\"", "188"],
+      ["1.8", "180"],
+      ["92,5", "92.5"],
+    ]) {
+      await width.fill(text);
+      await width.press("Enter");
+      await expect(width, text).toHaveValue(shown);
+    }
+    // The arrow keys go on to whole centimetres.
+    await width.press("ArrowUp");
+    await expect(width).toHaveValue("93");
+    await width.press("Shift+ArrowDown");
+    await expect(width).toHaveValue("83");
+    // What is no length changes nothing, and says so.
+    await width.fill("very wide");
+    await width.press("Enter");
+    await expect(message(page, "“very wide” isn’t a length. Write it like 188 cm, 1.88 m or 6' 2\".")).toBeVisible();
+    await expect(width).toHaveValue("83");
+    await expect(inRoom(page, 4)).toHaveAccessibleName(/83 × 86 cm/);
   });
 
   test("a number that was just typed counts, even when the next press picks another piece", async ({ page }) => {
@@ -296,6 +326,41 @@ test.describe("in the editor", () => {
     await page.locator('.stage [data-piece="opening 3"]').focus();
     await panel(page).getByRole("radio", { name: "Outwards" }).check();
     await expect(note).not.toContainText("in the way of a door");
+  });
+
+  test("a room can be measured in feet and inches, and that stays so", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page);
+    await expect(page.getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeAttached();
+    await openTab(page, "Room");
+    await panel(page).getByRole("radio", { name: "Feet and inches" }).check();
+    // 720 × 440 cm come to 283 × 173 inches, because nobody has changed this room yet.
+    await expect(page.getByRole("group", { name: "Floor plan, 23' 7\" × 14' 5\"" })).toBeAttached();
+    await expect(number(page, "Width")).toHaveValue("23' 7\"");
+    await number(page, "Width").fill("20' 6\"");
+    await number(page, "Width").press("Enter");
+    await expect(page.getByRole("group", { name: "Floor plan, 20' 6\" × 14' 5\"" })).toBeAttached();
+    await snap(page, "app-feet-room");
+    await openTab(page, "Piece");
+    await inRoom(page, 2).focus();
+    await expect(number(page, "Width")).toHaveValue("85\"");
+    await number(page, "Width").fill("7' 2 1/2\"");
+    await number(page, "Width").press("Enter");
+    await expect(number(page, "Width")).toHaveValue("86½\"");
+    await number(page, "Width").press("ArrowUp");
+    await expect(number(page, "Width")).toHaveValue("87\"");
+    await page.getByRole("button", { name: "Show the plan large" }).click();
+    await snap(page, "app-feet-plan");
+    const list = await saveAs(page, "Shopping list");
+    expect(list.bytes.toString("utf8").split("\r\n")[0]).toBe("\uFEFFPiece,Count,Width (inches),Depth (inches),Height (inches),Colour,Already there");
+    expect(list.bytes.toString("utf8")).toMatch(/\r\nSofa,1,87,36,31,/);
+    await expect(page.locator(".kept")).toContainText("Saved on this device");
+    await page.reload();
+    await expect(page.getByRole("group", { name: "Floor plan, 20' 6\" × 14' 5\"" })).toBeAttached();
+    // Back in centimetres the room keeps the size that was typed: 246 inches are 624.84 cm.
+    await openTab(page, "Room");
+    await panel(page).getByRole("radio", { name: "Centimetres" }).check();
+    await expect(number(page, "Width")).toHaveValue("624.8");
   });
 
   test("a room can shrink and grow again without losing anything", async ({ page }) => {
@@ -387,7 +452,12 @@ test.describe("in the editor", () => {
     await openEditor(page);
     await openTab(page, "Sun");
     await snap(page, "app-sun-tab");
-    await panel(page).getByRole("combobox", { name: "Nearest city" }).selectOption("Europe/Oslo");
+    const city = panel(page).getByRole("combobox", { name: "Nearest city" });
+    // At noon in December the sun stands 15 degrees higher in Miami than in New York, although their clocks agree.
+    await city.selectOption({ label: "Miami" });
+    await panel(page).getByRole("button", { name: "Shortest day" }).click();
+    await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(/^Sun from 7:0\d to 17:3\d$/);
+    await city.selectOption({ label: "Oslo" });
     await panel(page).getByRole("button", { name: "Longest day" }).click();
     await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(/^Sun from 3:5\d to 22:4\d$/);
     await expect(page.locator(".sill-date")).toHaveText("21 June");
@@ -444,6 +514,10 @@ test.describe("in the editor", () => {
 
   test("the work is there again after a reload", async ({ page }) => {
     await openEditor(page);
+    // Whoever only moves the sun has not made anything yet.
+    await page.locator(".sill").getByRole("slider", { name: "Time of day" }).fill("600");
+    await page.waitForTimeout(1500);
+    await expect(page.locator(".kept").filter({ hasText: "Saved on this device" })).toHaveCount(0);
     await number(page, "To the left wall").fill("320");
     await expect(page.locator(".kept")).toContainText("Saved on this device");
     await page.reload();
@@ -500,11 +574,17 @@ test.describe("in the editor", () => {
     await button.click();
     await expect(rooms.getByText("No other rooms yet.")).toBeVisible();
     await snap(page, "app-rooms");
+    // A room to start from that nobody has changed takes no place on the shelf.
+    await rooms.getByRole("button", { name: /Office/ }).click();
+    await expect(nameOf(page)).toHaveValue("Office");
+    await button.click();
+    await expect(rooms.getByRole("button", { name: /Floor plan.*Grandma’s lounge/ })).toHaveCount(1);
     await rooms.getByRole("button", { name: /Bathroom/ }).click();
     await expect(rooms).toBeHidden();
     await expect(nameOf(page)).toHaveValue("Bathroom");
     await button.click();
     const kept = rooms.getByRole("button", { name: /Floor plan.*Grandma’s lounge/ });
+    await expect(rooms.getByRole("button", { name: /Remove .* from this device/ })).toHaveCount(1);
     await rooms.getByRole("button", { name: "Remove Grandma’s lounge from this device" }).click();
     await expect(kept).toHaveCount(0);
     await snap(page, "app-rooms-removed");
@@ -525,11 +605,30 @@ test.describe("what leaves the editor", () => {
     expect(pdf.getTitle()).toBe("Lounge");
     expect(pdf.getPageCount()).toBe(2);
     const { width, height } = pdf.getPage(0).getSize();
+    // A4 on its side
     expect([Math.round(width), Math.round(height)]).toEqual([842, 595]);
     const pictures = pdf.context.enumerateIndirectObjects().flatMap(([, one]) => (one instanceof PDFRawStream && one.dict.get(PDFName.of("Subtype")) === PDFName.of("Image") ? [String(one.dict.get(PDFName.of("Width")))] : []));
     expect(pictures).toEqual(["1920"]);
     await expect(message(page, "Saved Lounge.pdf")).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test("a PDF on US Letter, for whoever prints on that", async ({ page }) => {
+    const paperOf = async () => {
+      const { bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+      const sheets = (await PDFDocument.load(new Uint8Array(bytes))).getPages().map((one) => one.getSize());
+      return sheets.map(({ width, height }) => [Math.round(width), Math.round(height)]);
+    };
+    await openEditor(page);
+    await page.getByRole("button", { name: "More ways to save this room" }).click();
+    await page.locator(".menu-sheet").getByRole("radio", { name: "US Letter" }).check();
+    await expect(page.locator(".menu-sheet").getByRole("radio", { name: "US Letter" })).toBeChecked();
+    await page.keyboard.press("Escape");
+    // 11 × 8½ inches of 72 points
+    expect(await paperOf()).toEqual([[792, 612], [792, 612]]);
+    await page.reload();
+    await settle(page);
+    expect(await paperOf()).toEqual([[792, 612], [792, 612]]);
   });
 
   test("a picture, a 3D model and a shopping list", async ({ page }) => {
@@ -583,7 +682,8 @@ test.describe("what leaves the editor", () => {
     await page.getByRole("button", { name: "Copy link" }).click();
     await expect(message(page, "Copied the link")).toBeVisible();
     const address = await page.evaluate(() => navigator.clipboard.readText());
-    expect(address).toMatch(/\/editor\/#room=1[\w-]+$/);
+    // It names this design, because the classic one can't read what it carries.
+    expect(address).toMatch(/\/editor\/\?look=new#room=1[\w-]+$/);
     const elsewhere = await browser.newContext();
     const friend = await elsewhere.newPage();
     await openEditor(friend, address);
@@ -738,6 +838,29 @@ test.describe("on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  for (const [width, height] of [
+    [390, 844],
+    [390, 664],
+    [360, 640],
+    [844, 390],
+    [667, 375],
+  ] as const)
+    test(`no piece of furniture is cut off on a screen of ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openEditor(page);
+      await openTab(page, "Add");
+      const sheet = page.getByRole("region", { name: "Furniture" });
+      await expect(sheet.locator('[data-kind="Sofa"]')).toBeVisible();
+      // On a piece the finger only scrolls sideways, so nobody gets to what is further down.
+      const cut = () =>
+        sheet.evaluate((one) => {
+          const { bottom } = one.getBoundingClientRect();
+          return [...one.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().bottom > bottom + 1).map((button) => button.textContent);
+        });
+      expect(await cut()).toEqual([]);
+      await snap(page, `app-add-${width}x${height}`);
+    });
+
   test("one tap leads to the plan, into the room and out again", async ({ page }) => {
     await openEditor(page);
     const view = (name: string) => stage(page).getByRole("radio", { name });
@@ -772,7 +895,7 @@ test.describe("on the other pages", () => {
     await page.goto("/guide/");
     await settle(page);
     const found = page.locator(".step-found");
-    await expect(found).toHaveText("45 cm are left beside the bed. A person needs 60.");
+    await expect(found).toHaveText("45 cm are left beside the bed. A person needs 60 cm.");
     await page.getByRole("slider", { name: "Depth of the wardrobe" }).focus();
     await press(page, "ArrowLeft", 20);
     await expect(found).toHaveText("65 cm are left beside the bed. That is enough.");
@@ -815,6 +938,81 @@ test.describe("on the other pages", () => {
   });
 });
 
+test.describe("in the United States", () => {
+  test.use({ timezoneId: "America/Chicago" });
+
+  test("feet, inches and Letter are there from the start", async ({ page }) => {
+    const problems = watch(page);
+    await page.setViewportSize(sizes.desktop);
+    await page.goto("/");
+    await settle(page, 1800);
+    // The lounge in whole inches: 117 of them are left of the armchair.
+    await expect(page.locator(".measured-plan .chain text").first()).toHaveText("9' 9\"");
+    await expect(page.getByRole("heading", { name: "The same room, to the inch" })).toBeAttached();
+    await expect(page.locator("#hero-help")).toHaveText("Every way is wide enough. The narrowest is 24½\".");
+    await snap(page, "app-feet-home");
+    await tabTo(page, page.locator('.hero-stage [data-piece="item 4"]'));
+    await press(page, "ArrowLeft", 4);
+    await expect(page.locator("#hero-help")).toHaveText(/^Only 2[01]½?" to walk through there\. A person needs 24"\.$/);
+    await openEditor(page);
+    await expect(number(page, "Width")).toHaveValue("33\"");
+    await expect(number(page, "To the left wall")).toHaveValue("9' 9\"");
+    await number(page, "Width").fill("6 2");
+    await number(page, "Width").press("Enter");
+    await expect(number(page, "Width")).toHaveValue("74\"");
+    await expect(inRoom(page, 4)).toHaveAccessibleName(/74" × 34"/);
+    await number(page, "Width").fill("180 cm");
+    await number(page, "Width").press("Enter");
+    await expect(number(page, "Width")).toHaveValue("71\"");
+    await openTab(page, "Sun");
+    await expect(panel(page).getByRole("combobox", { name: "Nearest city" }).locator("option:checked")).toHaveText("Chicago");
+    const { bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    const { width, height } = (await PDFDocument.load(new Uint8Array(bytes))).getPage(0).getSize();
+    expect([Math.round(width), Math.round(height)]).toEqual([792, 612]);
+    expect(problems).toEqual([]);
+  });
+
+  test("the guide counts in inches", async ({ page }) => {
+    await page.goto("/guide/");
+    await settle(page);
+    const found = page.locator(".step-found");
+    await expect(found).toHaveText('18" are left beside the bed. A person needs 24".');
+    await page.getByRole("slider", { name: "Depth of the wardrobe" }).focus();
+    await press(page, "ArrowLeft", 9);
+    await expect(found).toHaveText('27" are left beside the bed. That is enough.');
+  });
+});
+
+test.describe("work from the classic design", () => {
+  const draft = "roomcraft.draft.v1";
+  /** As the classic design writes it: a room of its own, in the storage of the tab. */
+  const text = JSON.stringify({ w: 500, d: 380, floor: "#e8cba8", wall: "#fbf7ef", items: [{ kind: "Bed", id: 1, x: 20, y: 30, w: 160, d: 200, h: 55, color: "#557f70", angle: 0 }] });
+  const stored = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), draft);
+
+  test("opens here, and its own copy stays as it was", async ({ page }) => {
+    await page.goto("/faq/");
+    await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draft, text]);
+    await openEditor(page);
+    await expect(page.getByRole("group", { name: "Floor plan, 500 × 380 cm" })).toBeAttached();
+    await expect(inRoom(page, 1)).toHaveAccessibleName(/^Bed, 160 × 200 cm/);
+    await inRoom(page, 1).focus();
+    await number(page, "To the left wall").fill("60");
+    await expect(page.locator(".kept")).toContainText("Saved on this device");
+    expect(await stored(page)).toBe(text);
+    await page.reload();
+    await inRoom(page, 1).focus();
+    await expect(number(page, "To the left wall")).toHaveValue("60");
+    expect(await stored(page)).toBe(text);
+    // The privacy page shows both, and clears both because it says so. Undo brings both back.
+    await page.goto("/privacy/");
+    await expect(page.getByRole("listitem").filter({ hasText: "In the classic design" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Clear saved work" }).click();
+    await message(page, "Your rooms are gone from this browser.").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    expect(await stored(page)).toBe(text);
+  });
+});
+
 for (const theme of ["light", "dark"] as const)
   test(`every state of the editor is accessible in ${theme}`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -854,6 +1052,7 @@ for (const theme of ["light", "dark"] as const)
   });
 
 for (const [name, width, height] of [
+  ["narrow-phone", 320, 640],
   ["small-phone", 360, 740],
   ["small-tablet", 768, 1024],
   ["small-laptop", 1024, 700],
@@ -894,8 +1093,11 @@ test("two layouts stay large on a small laptop", async ({ page }) => {
 
 for (const [lang, width, height, least] of [
   ["en", 1366, 650, 38],
-  ["ar", 1366, 650, 24],
-  ["ar", 1024, 700, 24],
+  // Letters with marks above and below stand in lines of 1.25, not of 1.6. Before that they were 51 pixels large at 1440 × 900.
+  ["ar", 1440, 900, 56],
+  ["ar", 1366, 650, 30],
+  ["ar", 1024, 700, 33],
+  ["hi", 1440, 900, 56],
   ["ru", 1024, 700, 24],
   ["de", 1440, 900, 24],
 ] as const)

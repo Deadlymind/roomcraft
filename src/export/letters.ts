@@ -1,5 +1,6 @@
 // Text for pictures and for the PDF, set in the typeface of the page.
 import { locale, rtl } from "@/i18n";
+import { picture } from "@/kit";
 
 /** The typefaces of the page by their real names, which the font loader makes up. */
 const family = (): string => getComputedStyle(document.body).fontFamily;
@@ -37,11 +38,5 @@ export async function tileOf(text: string, bold: boolean, color: string): Promis
   context.textAlign = "center";
   context.fillStyle = color;
   context.fillText(text, canvas.width / 2, baseline);
-  return { width: canvas.width / em, height: canvas.height / em, baseline: baseline / em, png: await blobOf(canvas) };
-}
-
-export function blobOf(canvas: HTMLCanvasElement, type = "image/png", quality?: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be made."))), type, quality);
-  });
+  return { width: canvas.width / em, height: canvas.height / em, baseline: baseline / em, png: await picture(canvas) };
 }

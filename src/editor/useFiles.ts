@@ -3,7 +3,7 @@
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { nameOf } from "@/drawing/names";
-import { area, calendarDay, clock, metres, sizes, whole } from "@/drawing/units";
+import { area, bare, calendarDay, clock, length, roomSize, scaleText, sizes, span, whole } from "@/drawing/units";
 import { locale, t } from "@/i18n";
 import { copy, fileName, save, toast } from "@/kit";
 import { nameOfColor } from "@/room/colors";
@@ -16,6 +16,7 @@ import { freeFloor } from "@/room/walk";
 import { orbitCamera } from "@/scene/camera";
 import { shellColors } from "@/scene/painter";
 import { colorsFor } from "@/scene/theme";
+import { paper, unit } from "@/settings";
 import { cameraOf } from "./RoomView";
 import type { LookState } from "./useLook";
 import type { RoomState } from "./useRoom";
@@ -23,7 +24,11 @@ import type { RoomState } from "./useRoom";
 /** The ground of the page, which pictures of the room stand on. */
 const grounds = { light: "#eed2c7", dark: "#14231f" } as const;
 
-const addressOf = async (saved: Saved): Promise<string> => `${window.location.origin}/editor/#${await toHash(saved)}`;
+/** An address for other people. It names this design, because the classic one can't read what it carries. */
+const addressOf = async (saved: Saved): Promise<string> => `${window.location.origin}/editor/?look=new#${await toHash(saved)}`;
+
+/** What stands above a column of numbers. Inches have their sign behind every number, except where a program reads them. */
+const withUnit = (name: string, everywhere = false): string => (unit() === "cm" ? t("{name} (cm)", { name }) : everywhere ? t("{name} (inches)", { name }) : name);
 
 export type Files = ReturnType<typeof useFiles>;
 
@@ -50,21 +55,23 @@ export function useFiles({ doc, plan, time }: Pick<RoomState, "doc" | "plan" | "
   const makePdf = async (): Promise<Blob> => {
     const [{ pdf }, { planSheet }, { roomPicture }] = await Promise.all([import("@/export/pdf"), import("@/export/sheet"), import("@/export/picture")]);
     const patches = patchesOf(plan, sun.toward);
-    const when = [calendarDay(doc.sky.day), clock(time), cityOf(doc.sky.place.zone)].filter(Boolean).join(", ");
+    const when = [calendarDay(doc.sky.day), clock(time), cityOf(doc.sky.place)].filter(Boolean).join(", ");
     const size = { width: 1920, height: 1080 };
     const image = await roomPicture((width, height) => ({ camera: orbitCamera(plan, look.orbit, width, height), picture: { plan, sun, colors: shellColors } }), size, grounds.light, "image/jpeg");
     return pdf({
       lang: locale(),
       title,
-      facts: [t("Room of {size} cm, {height} cm high", { size: sizes(plan.w, plan.d), height: whole(plan.h) }), t("{floor} of floor, {free} of it free to walk on", { floor: area(plan.w * plan.d), free: area(freeFloor(plan)) }), t("Sunlight drawn for {when}", { when })].slice(0, sun.altitude > 0 ? 3 : 2),
-      scaleText: (scale) => t("Scale 1:{scale} when printed at full size", { scale: whole(scale) }),
-      barText: metres,
+      paper: paper(),
+      unit: unit(),
+      facts: [t("Room of {size}, {height} high", { size: roomSize(plan.w, plan.d), height: length(plan.h) }), t("{floor} of floor, {free} of it free to walk on", { floor: area(plan.w * plan.d), free: area(freeFloor(plan)) }), t("Sunlight drawn for {when}", { when })].slice(0, sun.altitude > 0 ? 3 : 2),
+      scaleText: (scale) => t("Scale {scale} when printed at full size", { scale: scaleText(scale) }),
+      barText: span,
       north: { turn: doc.sky.north, letter: t("N") },
-      heads: { name: t("Piece"), count: t("Count"), size: t("Width × Depth × Height (cm)") },
+      heads: { name: t("Piece"), count: t("Count"), size: withUnit(`${t("Width")} × ${t("Depth")} × ${t("Height")}`) },
       rows: listOf(plan.items).map((row, index) => ({ number: whole(index + 1), name: nameOf(row), count: whole(row.ids.length), size: sizes(row.w, row.d, row.h) })),
       empty: t("No pieces in this room"),
       wide: plan.w,
-      sheet: (unit) => planSheet(plan, { unit, patches, numbers: true }),
+      sheet: (point) => planSheet(plan, { unit: point, patches, numbers: true }),
       view: image && { image, ...size, text: when },
     });
   };
@@ -87,8 +94,8 @@ export function useFiles({ doc, plan, time }: Pick<RoomState, "doc" | "plan" | "
   };
 
   const list = () => {
-    const head = [t("Piece"), t("Count"), t("Width (cm)"), t("Depth (cm)"), t("Height (cm)"), t("Colour"), t("Already there")];
-    const rows = listOf(plan.items).map((row) => [nameOf(row), row.ids.length, row.w, row.d, row.h, t(nameOfColor(row.color)), row.have ? t("yes") : t("no")]);
+    const head = [t("Piece"), t("Count"), ...[t("Width"), t("Depth"), t("Height")].map((name) => withUnit(name, true)), t("Colour"), t("Already there")];
+    const rows = listOf(plan.items).map((row) => [nameOf(row), row.ids.length, bare(row.w), bare(row.d), bare(row.h), t(nameOfColor(row.color)), row.have ? t("yes") : t("no")]);
     save(new Blob([csv([head, ...rows], separatorFor(locale()))], { type: "text/csv" }), fileName(title, "csv"));
   };
 

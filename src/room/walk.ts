@@ -3,9 +3,10 @@
 // Widths are exact: they come from the edges of the pieces. A coarse grid only answers the question
 // whether a gap leads anywhere, because the 30 cm behind a sofa in a corner is not a way to walk.
 import { catalog, roleOf } from "./catalog";
-import { distance, leftover, type Point, type Rect } from "./geometry";
+import { closest, distance, type Foot, leftover, type Point, type Rect } from "./geometry";
+import { tidy } from "./measure";
 import { isWay, zoneOf } from "./openings";
-import { footprint, type Item, type Plan, rectOf, type Side } from "./plan";
+import { footOf, footprint, type Item, type Plan, rectOf, type Side, sides } from "./plan";
 
 /** What a person needs to walk without turning sideways. */
 export const clearWidth = 60;
@@ -30,7 +31,7 @@ export type Passage = {
 const step = 5;
 type Field = { across: number; down: number; /** Distance from the middle of each cell to the nearest thing, up to `far`. */ clear: Float32Array; at: (x: number, y: number) => number };
 
-function fieldOf(room: Pick<Plan, "w" | "d">, rects: readonly Rect[]): Field {
+function fieldOf(room: Pick<Plan, "w" | "d">, feet: readonly Foot[]): Field {
   const far = 80;
   const across = Math.max(1, Math.floor(room.w / step));
   const down = Math.max(1, Math.floor(room.d / step));
@@ -41,7 +42,7 @@ function fieldOf(room: Pick<Plan, "w" | "d">, rects: readonly Rect[]): Field {
       const y = (j + 0.5) * step;
       clear[j * across + i] = Math.min(far, x, y, room.w - x, room.d - y);
     }
-  for (const r of rects) {
+  for (const r of feet) {
     const left = Math.max(0, Math.floor((r.x - far) / step));
     const right = Math.min(across - 1, Math.ceil((r.x + r.w + far) / step));
     const top = Math.max(0, Math.floor((r.y - far) / step));
@@ -120,7 +121,9 @@ function belongs(a: Item, b: Item, width: number): boolean {
 
 type Gap = { a: Item; b: Item | Side; width: number; from: Point; to: Point; area: Point[]; /** A step from each end of the gap, and the way through. */ ends: [Point, Point]; way: Point };
 
-/** Strips between edges that face each other, leaving out what stands in between. */
+const isRound = (item: Item): boolean => Boolean(catalog[item.kind].round);
+
+/** Strips between straight edges that face each other, leaving out what stands in between. */
 function strips(plan: Plan, solid: readonly Item[], reach: number): Gap[] {
   const out: Gap[] = [];
   const rects = solid.map(rectOf);
@@ -162,6 +165,7 @@ function strips(plan: Plan, solid: readonly Item[], reach: number): Gap[] {
     }
   };
   solid.forEach((a, i) => {
+    if (isRound(a)) return;
     const r = rects[i];
     const walls: [Side, Rect, boolean][] = [
       ["left", { x: 0, y: r.y, w: r.x, d: r.d }, true],
@@ -174,6 +178,7 @@ function strips(plan: Plan, solid: readonly Item[], reach: number): Gap[] {
       if (width >= together && width <= reach) add(a, side, box, upright);
     }
     for (let k = i + 1; k < solid.length; k += 1) {
+      if (isRound(solid[k])) continue;
       const s = rects[k];
       const y0 = Math.max(r.y, s.y);
       const y1 = Math.min(r.y + r.d, s.y + s.d);
@@ -194,44 +199,49 @@ function strips(plan: Plan, solid: readonly Item[], reach: number): Gap[] {
   return out;
 }
 
-/** Gaps from corner to corner, where two pieces miss each other diagonally. */
-function corners(solid: readonly Item[], reach: number): Gap[] {
+/** Gaps at one spot: from corner to corner, where two pieces miss each other diagonally, and on every side of round ones. */
+function spots(plan: Plan, solid: readonly Item[], reach: number): Gap[] {
   const out: Gap[] = [];
-  const rects = solid.map(rectOf);
-  for (let i = 0; i < solid.length; i += 1)
-    for (let k = i + 1; k < solid.length; k += 1) {
-      const [r, s] = [rects[i], rects[k]];
-      const dx = Math.max(s.x - r.x - r.w, r.x - s.x - s.w);
-      const dy = Math.max(s.y - r.y - r.d, r.y - s.y - s.d);
-      if (dx < 0 || dy < 0) continue;
-      const width = Math.hypot(dx, dy);
-      if (width < together || width > reach) continue;
-      const from: Point = [s.x > r.x ? r.x + r.w : r.x, s.y > r.y ? r.y + r.d : r.y];
-      const to: Point = [s.x > r.x ? s.x : s.x + s.w, s.y > r.y ? s.y : s.y + s.d];
-      const way: Point = [-(to[1] - from[1]) / width, (to[0] - from[0]) / width];
-      const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-      // Something in between makes two gaps out of one.
-      if (rects.some((one, index) => index !== i && index !== k && [0.25, 0.5, 0.75].some((part) => distance([from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part], one) === 0))) continue;
-      const half = 7;
-      out.push({
-        a: solid[i],
-        b: solid[k],
-        width,
-        from,
-        to,
-        area: [
-          [from[0] - way[0] * half, from[1] - way[1] * half],
-          [to[0] - way[0] * half, to[1] - way[1] * half],
-          [to[0] + way[0] * half, to[1] + way[1] * half],
-          [from[0] + way[0] * half, from[1] + way[1] * half],
-        ],
-        ends: [
-          [middle[0] - way[0] * half, middle[1] - way[1] * half],
-          [middle[0] + way[0] * half, middle[1] + way[1] * half],
-        ],
-        way,
-      });
-    }
+  const feet = solid.map(footOf);
+  const thick = 100;
+  const walls: Record<Side, Rect> = { top: { x: 0, y: -thick, w: plan.w, d: thick }, right: { x: plan.w, y: 0, w: thick, d: plan.d }, bottom: { x: 0, y: plan.d, w: plan.w, d: thick }, left: { x: -thick, y: 0, w: thick, d: plan.d } };
+  const pairs = solid.flatMap((a, i): [Item, Item | Side, Foot, Foot][] => [
+    ...solid.slice(i + 1).map((b, index): [Item, Item, Foot, Foot] => [a, b, feet[i], feet[i + 1 + index]]),
+    ...(isRound(a) ? sides.map((side): [Item, Side, Foot, Foot] => [a, side, feet[i], walls[side]]) : []),
+  ]);
+  for (const [a, b, r, s] of pairs) {
+    const [dx, dy] = [Math.max(s.x - r.x - r.w, r.x - s.x - s.w), Math.max(s.y - r.y - r.d, r.y - s.y - s.d)];
+    if (dx > reach || dy > reach) continue;
+    const straight = !r.round && !s.round;
+    // Straight edges that face each other have their strip already.
+    if (straight && (dx < 0 || dy < 0)) continue;
+    const [from, to] = closest(r, s);
+    const width = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (width < together || width > (straight ? Math.min(reach, 90) : reach)) continue;
+    const way: Point = [-(to[1] - from[1]) / width, (to[0] - from[0]) / width];
+    const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    // Something in between makes two gaps out of one.
+    if (feet.some((one, index) => solid[index] !== a && solid[index] !== b && [0.25, 0.5, 0.75].some((part) => distance([from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part], one) === 0))) continue;
+    const half = 7;
+    out.push({
+      a,
+      b,
+      width,
+      from,
+      to,
+      area: [
+        [from[0] - way[0] * half, from[1] - way[1] * half],
+        [to[0] - way[0] * half, to[1] - way[1] * half],
+        [to[0] + way[0] * half, to[1] + way[1] * half],
+        [from[0] + way[0] * half, from[1] + way[1] * half],
+      ],
+      ends: [
+        [middle[0] - way[0] * half, middle[1] - way[1] * half],
+        [middle[0] + way[0] * half, middle[1] + way[1] * half],
+      ],
+      way,
+    });
+  }
   return out;
 }
 
@@ -245,17 +255,24 @@ export type Walk = {
 
 const solidOf = (plan: Plan): Item[] => plan.items.filter((one) => roleOf(one.kind) !== "flat");
 
+/** Into how many upright slices a round piece is cut to measure its floor. */
+const slices = 60;
+
 /** Floor that nothing stands on, in square centimetres. Pieces on top of each other count once. */
 export function freeFloor(plan: Plan): number {
-  const rects = solidOf(plan).map(rectOf);
-  const xs = [...new Set(rects.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b);
+  const feet = solidOf(plan).map(footOf);
+  const xs = [...new Set(feet.flatMap((r) => (r.round ? Array.from({ length: slices + 1 }, (_, i) => r.x + (r.w * i) / slices) : [r.x, r.x + r.w])))].sort((a, b) => a - b);
   let covered = 0;
   for (let i = 0; i + 1 < xs.length; i += 1) {
-    const here = rects.filter((r) => r.x < xs[i + 1] && r.x + r.w > xs[i]);
+    const middle = (xs[i] + xs[i + 1]) / 2;
+    const here = feet.filter((r) => r.x < middle && r.x + r.w > middle);
     const open = leftover(
       0,
       plan.d,
-      here.map((r) => [r.y, r.y + r.d]),
+      here.map((r) => {
+        const less = r.round ? (r.d / 2) * (1 - Math.sqrt(1 - ((middle - r.x - r.w / 2) / (r.w / 2)) ** 2)) : 0;
+        return [r.y + less, r.y + r.d - less];
+      }),
     ).reduce((sum, [a, b]) => sum + b - a, 0);
     covered += (xs[i + 1] - xs[i]) * (plan.d - open);
   }
@@ -283,7 +300,7 @@ function served(item: Item, reached: (x: number, y: number) => boolean): boolean
 /** All ways up to `reach` centimetres wide, and what cannot be reached. */
 export function walk(plan: Plan, reach = 120): Walk {
   const solid = solidOf(plan);
-  const field = fieldOf(plan, solid.map(rectOf));
+  const field = fieldOf(plan, solid.map(footOf));
   const { open, largest } = openFloor(field);
 
   const leads = (gap: Gap, end: 0 | 1): boolean => {
@@ -319,7 +336,8 @@ export function walk(plan: Plan, reach = 120): Walk {
     );
   };
 
-  const passages = [...strips(plan, solid, reach), ...corners(solid, Math.min(reach, 90))]
+  const passages = [...strips(plan, solid, reach), ...spots(plan, solid, reach)]
+    .map((gap) => ({ ...gap, width: tidy(gap.width) }))
     .filter((gap) => typeof gap.b === "string" || !belongs(gap.a, gap.b, gap.width))
     .filter((gap) => leads(gap, 0) && leads(gap, 1))
     .map(({ a, b, width, from, to, area }): Passage => ({

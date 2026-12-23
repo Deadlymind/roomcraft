@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dragOpening, freeOpening, hits, leavesOf, lengthOf, placeOpening, swingsOf, zoneOf } from "./openings";
+import { imperial, inch } from "./measure";
+import { dragOpening, freeOpening, hits, leavesOf, lengthOf, newSize, placeOpening, swingsOf, zoneOf } from "./openings";
 import { limits, type Opening, planOf, type Shell } from "./plan";
 import { sample } from "./samples";
 
@@ -57,6 +58,15 @@ describe("doors and windows", () => {
     expect(new Set(now.openings.map((one) => one.id)).size).toBe(now.openings.length);
     expect(now.openings.length).toBeGreaterThan(6);
     expect(placeOpening({ ...now, openings: Array.from({ length: 12 }, (_, i) => ({ ...door, id: i + 1, w: 40 })) }, "Window")).toBeNull();
+  });
+
+  it("come in whole inches to whoever measures in them", () => {
+    // 85 × 205 cm are 33.5 × 80.7 inches.
+    const { w, h, sill } = newSize("Door", imperial);
+    expect([w / inch, h / inch, sill].map((one) => Number(one.toFixed(3)))).toEqual([33, 81, 0]);
+    expect(placeOpening(room, "Window", imperial)).toMatchObject({ w: 119.38, h: 124.46, sill: 88.9 });
+    // Dragged by its middle to 101 cm it goes to the next line of two inches: 40.
+    expect(dragOpening({ ...door, w: 83.82 }, { ...room, openings: [door] }, [101 + 20, room.d], 20, imperial).at).toBe(101.6);
   });
 
   it("move to the wall that they are dragged to", () => {

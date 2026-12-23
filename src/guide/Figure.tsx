@@ -2,7 +2,7 @@
 // A plan as wide as its column.
 import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { sizes } from "@/drawing/units";
+import { roomSize } from "@/drawing/units";
 import { t } from "@/i18n";
 import { useSize } from "@/scene/RoomPicture";
 import { useLocale } from "@/use-locale";
@@ -14,7 +14,7 @@ export function Figure({ plan, measures = "none", first, ...rest }: Props) {
   const [frame, size] = useSize<HTMLDivElement>();
   return (
     <div className="guide-plan" ref={frame}>
-      <PlanDrawing plan={plan} measures={measures} scale={size ? scaleFor(plan, size.width, Number.POSITIVE_INFINITY, measures) : first} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} {...rest} />
+      <PlanDrawing plan={plan} measures={measures} scale={size ? scaleFor(plan, size.width, Number.POSITIVE_INFINITY, measures) : first} title={t("Floor plan, {size}", { size: roomSize(plan.w, plan.d) })} {...rest} />
     </div>
   );
 }

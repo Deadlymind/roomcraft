@@ -4,23 +4,24 @@ import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scaleFor } from "@/drawing/around";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { dayAndTime, sizes } from "@/drawing/units";
-import { clearRooms, draftKey, drafts, type Kept, shelf } from "@/editor/shelf";
+import { dayAndTime, roomSize } from "@/drawing/units";
+import { classicDraft, classicKept, clearRooms, draftKey, drafts, type Kept, shelf } from "@/editor/shelf";
 import { t } from "@/i18n";
 import { planOf } from "@/room/plan";
 import { useLocale } from "@/use-locale";
 
-function Row({ one: { at, saved }, inEditor }: { one: Kept; inEditor: boolean }) {
+function Row({ one: { id, at, saved } }: { one: Kept }) {
   useLocale();
   const plan = planOf(saved.doc);
+  const when = dayAndTime(at);
   return (
     <li>
       <span className="saved-plan">
-        <PlanDrawing plan={plan} scale={scaleFor(plan, 92, 66, "none")} labels={false} title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })} />
+        <PlanDrawing plan={plan} scale={scaleFor(plan, 92, 66, "none")} labels={false} title={t("Floor plan, {size}", { size: roomSize(plan.w, plan.d) })} />
       </span>
       <span data-user-content="">
         <strong>{saved.doc.title || t("Room without a name")}</strong>
-        <span>{inEditor ? t("In the editor, last changed {when}", { when: dayAndTime(at) }) : t("Last changed {when}", { when: dayAndTime(at) })}</span>
+        <span>{id === classicDraft ? t("In the classic design, until you close this tab") : id === draftKey ? t("In the editor, last changed {when}", { when }) : t("Last changed {when}", { when })}</span>
       </span>
     </li>
   );
@@ -35,10 +36,10 @@ export function SavedRooms() {
 
   const load = useCallback(async () => {
     try {
-      setRooms((await Promise.all([drafts(), shelf()])).flat());
+      setRooms([...(await Promise.all([drafts(), shelf()])).flat(), ...classicKept()]);
     } catch {
       setRefused(true);
-      setRooms([]);
+      setRooms(classicKept());
     }
   }, []);
   useEffect(() => {
@@ -61,7 +62,7 @@ export function SavedRooms() {
       {rooms && rooms.length > 0 && (
         <ul>
           {rooms.map((one) => (
-            <Row key={one.id} one={one} inEditor={one.id === draftKey} />
+            <Row key={one.id} one={one} />
           ))}
         </ul>
       )}

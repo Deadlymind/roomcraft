@@ -1,8 +1,8 @@
 // What is wrong with a plan, in the order in which it would annoy somebody living there.
 import { roleOf } from "./catalog";
-import { meets } from "./geometry";
+import { shares } from "./geometry";
 import { hits, isWay, swingsOf, zoneOf } from "./openings";
-import { type Item, type Opening, overlaps, type Plan, rectOf } from "./plan";
+import { footOf, type Item, type Opening, overlaps, type Plan } from "./plan";
 import { type Passage, type Walk, walk } from "./walk";
 
 export type Check =
@@ -15,8 +15,8 @@ export type Check =
 /** Whether a piece stands where a door swings or where one walks through it. */
 export function blocks(item: Item, opening: Opening, room: Plan): boolean {
   if (roleOf(item.kind) === "flat" || !isWay(opening.kind)) return false;
-  const r = rectOf(item);
-  return swingsOf(opening, room).some((swing) => hits(swing, r)) || meets(r, zoneOf(opening, room, opening.swing === "in" ? 40 : 60));
+  const foot = footOf(item);
+  return swingsOf(opening, room).some((swing) => hits(swing, foot)) || shares(foot, zoneOf(opening, room, opening.swing === "in" ? 40 : 60));
 }
 
 /** Whether a piece is in the way of a window that opens into the room. */
@@ -24,8 +24,8 @@ function stopsWindow(item: Item, opening: Opening, room: Plan): boolean {
   if (opening.kind !== "Window" || roleOf(item.kind) === "flat" || item.h <= opening.sill + 2) return false;
   // Plants and lamps are moved aside in a moment; furniture is not.
   if (item.kind === "Plant" || item.kind === "Floor lamp") return false;
-  const r = rectOf(item);
-  return swingsOf(opening, room).some((swing) => hits(swing, r));
+  const foot = footOf(item);
+  return swingsOf(opening, room).some((swing) => hits(swing, foot));
 }
 
 export type Findings = Walk & { checks: Check[] };

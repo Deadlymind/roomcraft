@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { around, type Measures, scaleFor } from "@/drawing/around";
 import type { Hold } from "@/drawing/hold";
 import { PlanDrawing } from "@/drawing/PlanDrawing";
-import { sizes } from "@/drawing/units";
+import { roomSize } from "@/drawing/units";
 import { t } from "@/i18n";
 import { type Plan, wallDepth } from "@/room/plan";
 import type { Patch } from "@/room/sun";
@@ -54,7 +54,7 @@ export function PlanView({ plan, patches, room, hold, ways, showWays, locate, st
         tape={room.tape}
         labels={!small}
         measures={measures}
-        title={t("Floor plan, {size} cm", { size: sizes(plan.w, plan.d) })}
+        title={t("Floor plan, {size}", { size: roomSize(plan.w, plan.d) })}
         hold={hold}
         stand={stand}
       />

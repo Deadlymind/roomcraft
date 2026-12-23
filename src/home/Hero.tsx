@@ -4,14 +4,14 @@ import { Move } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Choice, Hold } from "@/drawing/hold";
-import { whole } from "@/drawing/units";
+import { about, way } from "@/drawing/units";
 import { t } from "@/i18n";
 import { inspect } from "@/room/checks";
 import { toHash } from "@/room/link";
 import type { Doc } from "@/room/plan";
 import { planOf, rectOf } from "@/room/plan";
+import { inPlace } from "@/room/samples";
 import { sunAt } from "@/room/sun";
-import { clearWidth } from "@/room/walk";
 import { project } from "@/scene/camera";
 import { Handles, standing } from "@/scene/Handles";
 import { wallBrightness } from "@/scene/light";
@@ -19,6 +19,7 @@ import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
 import { colorsFor } from "@/scene/theme";
 import { WayLabels } from "@/scene/WayLabels";
+import { homePlace } from "@/settings";
 import { useLocale } from "@/use-locale";
 import { heroCamera } from "./heroCamera";
 import { Sketch } from "./Sketch";
@@ -63,9 +64,9 @@ function letter(block: HTMLElement, place: Place | null): void {
   if (all < 0.8 && biggest("few") < all * 1.1) biggest("all");
 }
 
-/** The editor with this room in it. */
-const addressOf = (state: { doc: Doc; time: number }): Promise<string> =>
-  toHash(state).then(
+/** The editor with this room in it, in the city and the language of the visitor. */
+const addressOf = ({ doc, time }: { doc: Doc; time: number }): Promise<string> =>
+  toHash({ doc: { ...inPlace(doc, homePlace()), title: t("Lounge") }, time }).then(
     (hash) => `/editor/#${hash}`,
     () => "/editor/",
   );
@@ -171,9 +172,9 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
       </div>
       <p className={`hero-foot ${narrow.length ? "warns" : ""}`} id="hero-help" data-user-content="" aria-live="polite">
         {narrow.length ? (
-          t("Only {width} cm to walk through there. A person needs {clear}.", { width: whole(narrow[0].width), clear: clearWidth })
+          t("Only {width} to walk through there. A person needs {clear}.", { width: way(narrow[0].width), clear: about(60, 24) })
         ) : touched && passages.length ? (
-          t("Every way is wide enough. The narrowest is {width} cm.", { width: whole(passages[0].width) })
+          t("Every way is wide enough. The narrowest is {width}.", { width: way(passages[0].width) })
         ) : flat ? (
           t("Further down is the plan of this room, where every piece can be dragged.")
         ) : (

@@ -3,7 +3,7 @@ import { Corner } from "./Corner";
 import { questions } from "./questions";
 import "./faq.css";
 
-export const metadata = metaOf("/faq/", "FAQ", "How exact the sunlight is, why 60 centimetres matter, how to plan a room that is no rectangle, and where your rooms are kept.");
+export const metadata = metaOf("/faq/", "FAQ", "How exact the sunlight is, how much room a person needs to walk, how to plan in feet and inches, and where your rooms are kept.");
 
 const data = {
   "@context": "https://schema.org",

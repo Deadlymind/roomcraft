@@ -44,6 +44,10 @@
     hyphens: manual;
   }
 }
+/* Letters with marks above and below need more height than Latin ones, but less than the lines of a text. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .hero .hero-words.hero-words h1 {
+  line-height: 1.25;
+}
 @media (min-width: 860px) and (max-height: 800px) {
   .hero-words:not([data-words]) p {
     display: none;
@@ -258,6 +262,7 @@
 .title-block dd {
   font-weight: 500;
   text-align: end;
+  white-space: nowrap;
 }
 .plan-note {
   margin-block-start: 4px;

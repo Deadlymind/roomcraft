@@ -20,6 +20,8 @@ type Spec = {
   size: readonly [w: number, d: number, h: number];
   color: string;
   role?: Role;
+  /** Seen from above it is an oval that fills its width and depth. */
+  round?: true;
   /** People have to get to it, so there should be a way from the door. */
   visit?: "front" | "around";
   /** The height that the sun has to reach to be felt, when it is not the top. */
@@ -29,17 +31,17 @@ type Spec = {
 const specs = {
   Sofa: { group: "Living", size: [215, 92, 80], color: "#1f5b49", role: "seat", visit: "front", rest: 46 },
   Armchair: { group: "Living", size: [85, 86, 78], color: "#c98b12", role: "seat", visit: "front", rest: 46 },
-  Ottoman: { group: "Living", size: [60, 60, 44], color: "#b9654a", role: "chair" },
+  Ottoman: { group: "Living", size: [60, 60, 44], color: "#b9654a", role: "chair", round: true },
   Table: { group: "Living", size: [105, 55, 44], color: "#b98354", role: "table" },
-  "Side table": { group: "Living", size: [45, 45, 52], color: "#8a5a3c", role: "beside" },
+  "Side table": { group: "Living", size: [45, 45, 52], color: "#8a5a3c", role: "beside", round: true },
   Console: { group: "Living", size: [155, 40, 55], color: "#c79a6b" },
   Shelf: { group: "Living", size: [120, 32, 190], color: "#c79a6b", visit: "front" },
-  "Floor lamp": { group: "Living", size: [42, 42, 155], color: "#f0d9a8", role: "beside" },
+  "Floor lamp": { group: "Living", size: [42, 42, 155], color: "#f0d9a8", role: "beside", round: true },
   "Hanging lamp": { group: "Living", size: [50, 50, 110], color: "#f0d9a8", role: "flat" },
   Plant: { group: "Living", size: [55, 55, 120], color: "#3f7a5c", role: "beside" },
   Rug: { group: "Living", size: [200, 140, 2], color: "#e6bfa8", role: "flat" },
   "Dining table": { group: "Eating", size: [180, 90, 75], color: "#c79a6b", role: "table", visit: "around" },
-  "Round table": { group: "Eating", size: [110, 110, 75], color: "#f4e9de", role: "table", visit: "around" },
+  "Round table": { group: "Eating", size: [110, 110, 75], color: "#f4e9de", role: "table", visit: "around", round: true },
   Chair: { group: "Eating", size: [46, 52, 82], color: "#2f6f5b", role: "chair", rest: 46 },
   Bench: { group: "Eating", size: [132, 42, 46], color: "#8a5a3c", role: "seat" },
   Kitchen: { group: "Eating", title: "Kitchen units", size: [200, 60, 90], color: "#8fae9b", visit: "front" },

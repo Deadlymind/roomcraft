@@ -4,7 +4,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Hold } from "@/drawing/hold";
 import { nameOf } from "@/drawing/names";
-import { cm } from "@/drawing/units";
+import { length, pieceSize } from "@/drawing/units";
 import { t } from "@/i18n";
 import { clamp, type Point } from "@/room/geometry";
 import type { Item, Plan } from "@/room/plan";
@@ -69,7 +69,7 @@ export function RoomView({ plan, sun, look, room, hold, ways, showWays, locate, 
   }, [frame, solid, setOrbit, stride]);
 
   const began = useRef({ yaw: 0, pitch: 0, zoom: 1, dx: 0, dy: 0 });
-  const describe = (item: Item) => t("{name}, {size}, {left} cm from the left wall, {top} cm from the upper wall", { name: nameOf(item), size: cm(item.w, item.d), left: item.x, top: item.y });
+  const describe = (item: Item) => t("{name}, {size}, {left} from the left wall, {top} from the upper wall", { name: nameOf(item), size: pieceSize(item.w, item.d), left: length(item.x), top: length(item.y) });
 
   return (
     <div className="room-view" ref={frame}>

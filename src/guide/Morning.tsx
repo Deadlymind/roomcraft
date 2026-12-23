@@ -9,7 +9,7 @@ import type { Picture } from "@/scene/painter";
 import { RoomPicture, useSize } from "@/scene/RoomPicture";
 import { colorsFor } from "@/scene/theme";
 import { useLocale } from "@/use-locale";
-import { bedroom, room } from "./bedroom";
+import { bedroom, roomNow } from "./bedroom";
 import { Figure } from "./Figure";
 
 const midsummer = { ...bedroom.sky, day: dayOf(6, 21) };
@@ -21,11 +21,13 @@ const hours = [
 ] as const;
 
 function Hour({ time }: { time: number }) {
+  useLocale();
+  const room = roomNow();
   const [frame, size] = useSize<HTMLDivElement>();
   const dark = useTheme().resolvedTheme === "dark";
   const sun = useMemo(() => sunAt(midsummer, time), [time]);
-  const patches = useMemo(() => patchesOf(room, sun.toward), [sun]);
-  const picture = useMemo<Picture | null>(() => size && { plan: room, camera: orbitCamera(room, { yaw: -25, pitch: 44, zoom: 1 }, size.width, size.height, 0.005), sun, colors: colorsFor(dark) }, [size, sun, dark]);
+  const patches = useMemo(() => patchesOf(room, sun.toward), [room, sun]);
+  const picture = useMemo<Picture | null>(() => size && { plan: room, camera: orbitCamera(room, { yaw: -25, pitch: 44, zoom: 1 }, size.width, size.height, 0.005), sun, colors: colorsFor(dark) }, [room, size, sun, dark]);
   return (
     <div className="morning-room" ref={frame}>
       {/* It gives way to the picture, or stays where the browser can't draw one. */}

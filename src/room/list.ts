@@ -18,9 +18,9 @@ export function listOf(items: readonly Item[]): Row[] {
   return [...rows.values()];
 }
 
-/** Spreadsheets run text that starts like a formula, so that is taken as text. */
+/** Spreadsheets run text that starts like a formula, so that is taken as text. Where columns are parted by semicolons, numbers have a decimal comma. */
 const cell = (value: string | number, separator: string): string => {
-  const text = typeof value === "string" && /^[=+\-@\t]/.test(value) ? `'${value}` : String(value);
+  const text = typeof value === "number" ? (separator === ";" ? String(value).replace(".", ",") : String(value)) : /^[=+\-@\t]/.test(value) ? `'${value}` : value;
   return text.includes(separator) || /["\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 

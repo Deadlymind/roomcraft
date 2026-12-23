@@ -1,5 +1,6 @@
 // Doors and windows: where they are on the walls, how they swing and the floor they need.
-import { clamp, common, distance, type Point, type Rect } from "./geometry";
+import { clamp, common, distance, type Foot, type Point, type Rect, shares } from "./geometry";
+import { type Grid, hair, metric, near, tidy } from "./measure";
 import { freeId, limits, type Opening, type OpeningKind, type Shell, type Side, sides } from "./plan";
 
 export const openingSize: Record<OpeningKind, { w: number; h: number; sill: number; swing: Opening["swing"] }> = {
@@ -8,6 +9,11 @@ export const openingSize: Record<OpeningKind, { w: number; h: number; sill: numb
   "Glass door": { w: 160, h: 215, sill: 0, swing: "out" },
   Doorway: { w: 100, h: 210, sill: 0, swing: "none" },
 };
+/** How large a new one is. Whoever measures in inches gets whole ones. */
+export function newSize(kind: OpeningKind, { step }: Grid): Pick<Opening, "w" | "h" | "sill"> {
+  const { w, h, sill } = openingSize[kind];
+  return { w: near(w, step), h: near(h, step), sill: near(sill, step) };
+}
 export const isGlass = (kind: OpeningKind): boolean => kind === "Window" || kind === "Glass door";
 /** Something people walk through. */
 export const isWay = (kind: OpeningKind): boolean => kind !== "Window";
@@ -62,7 +68,8 @@ export function leavesSwing(opening: Opening, room: Pick<Shell, "w" | "d">, way:
 }
 
 /** Whether something standing on this floor stops the leaf. */
-export function hits(swing: Swing, r: Rect): boolean {
+export function hits(swing: Swing, r: Foot): boolean {
+  if (r.round) return shares(swing.box, r) && distance(swing.hinge, r) < swing.radius - 0.5;
   const shared = common(swing.box, r);
   return shared !== null && distance(swing.hinge, shared) < swing.radius - 0.5;
 }
@@ -78,13 +85,13 @@ export function zoneOf(opening: Opening, room: Pick<Shell, "w" | "d">, deep = 60
 export const keepFree = (room: Shell): Rect[] => room.openings.filter((one) => isWay(one.kind)).map((one) => zoneOf(one, room, one.swing === "in" ? Math.max(60, one.w / Math.max(1, leavesOf(one))) : 60));
 
 const between = 5;
-const clash = (a: Opening, b: Opening) => a.id !== b.id && a.side === b.side && a.at < b.at + b.w + between && a.at + a.w + between > b.at;
+const clash = (a: Opening, b: Opening) => a.id !== b.id && a.side === b.side && a.at < b.at + b.w + between - hair && a.at + a.w + between > b.at + hair;
 
 /** Keeps an opening on its wall and under the ceiling. */
 export function fitOpening(opening: Opening, room: Pick<Shell, "w" | "d" | "h">): Opening {
-  const w = clamp(Math.round(opening.w), 40, lengthOf(room, opening.side));
-  const h = clamp(Math.round(opening.h), 30, room.h);
-  return { ...opening, w, h, sill: clamp(Math.round(opening.sill), 0, room.h - h), at: clamp(Math.round(opening.at), 0, lengthOf(room, opening.side) - w) };
+  const w = tidy(clamp(opening.w, 40, lengthOf(room, opening.side)));
+  const h = tidy(clamp(opening.h, 30, room.h));
+  return { ...opening, w, h, sill: tidy(clamp(opening.sill, 0, room.h - h)), at: tidy(clamp(opening.at, 0, lengthOf(room, opening.side) - w)) };
 }
 
 /** The spot nearest to the wanted one where the opening does not run into another, or null when its wall is full. */
@@ -94,33 +101,32 @@ export function freeOpening(opening: Opening, room: Shell): Opening | null {
   const spots = [wanted.at, 0, lengthOf(room, wanted.side) - wanted.w, ...others.flatMap((one) => [one.at - wanted.w - between, one.at + one.w + between])];
   return (
     spots
-      .map((at) => ({ ...wanted, at }))
-      .filter((one) => one.at >= 0 && one.at + one.w <= lengthOf(room, one.side) && !others.some((other) => clash(one, other)))
+      .map((at) => ({ ...wanted, at: tidy(at) }))
+      .filter((one) => one.at >= 0 && one.at + one.w <= lengthOf(room, one.side) + hair && !others.some((other) => clash(one, other)))
       .sort((a, b) => Math.abs(a.at - wanted.at) - Math.abs(b.at - wanted.at))[0] ?? null
   );
 }
 
 /** A new opening on the first wall that has space: windows start at the top, doors at the bottom. */
-export function placeOpening(room: Shell, kind: OpeningKind): Opening | null {
+export function placeOpening(room: Shell, kind: OpeningKind, grid: Grid = metric): Opening | null {
   if (room.openings.length >= limits.openings) return null;
   const order: Side[] = isWay(kind) ? ["bottom", "right", "left", "top"] : ["top", "right", "left", "bottom"];
-  const size = openingSize[kind];
+  const size = newSize(kind, grid);
   for (const side of order) {
     const long = lengthOf(room, side);
     const w = Math.min(size.w, long);
-    const found = freeOpening({ id: freeId(room.openings), kind, side, w, h: Math.min(size.h, room.h), sill: size.sill, hinge: "start", swing: size.swing, at: Math.round((long - w) / 2) }, room);
+    const found = freeOpening({ id: freeId(room.openings), kind, side, w, h: Math.min(size.h, room.h), sill: size.sill, hinge: "start", swing: openingSize[kind].swing, at: near((long - w) / 2, grid.fine) }, room);
     if (found) return found;
   }
   return null;
 }
 
 /** Moves an opening to the wall nearest to a point on the plan. */
-export function dragOpening(opening: Opening, room: Shell, [x, y]: Point, grip: number): Opening {
+export function dragOpening(opening: Opening, room: Shell, [x, y]: Point, grip: number, grid: Grid = metric): Opening {
   const far: Record<Side, number> = { top: Math.abs(y), bottom: Math.abs(room.d - y), left: Math.abs(x), right: Math.abs(room.w - x) };
   // The wall it is on holds it a little, so it does not flip in a corner.
   far[opening.side] -= 18;
   const side = sides.reduce((best, one) => (far[one] < far[best] ? one : best), opening.side);
   const along = side === "top" || side === "bottom" ? x : y;
-  const at = Math.round((along - grip) / 5) * 5;
-  return freeOpening({ ...opening, side, at }, room) ?? opening;
+  return freeOpening({ ...opening, side, at: near(along - grip, grid.pull) }, room) ?? opening;
 }

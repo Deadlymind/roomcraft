@@ -2,6 +2,7 @@
 // None of them changes what it is given, so every step can be undone.
 import type { Kind } from "./catalog";
 import { clamp } from "./geometry";
+import { type Grid, hair, halved, metric, tidy } from "./measure";
 import { fitOpening, freeOpening, keepFree, placeOpening } from "./openings";
 import { type Doc, fit, footprint, freeId, type Item, limits, type Opening, type OpeningKind, type Plan, place, planOf, type Shell } from "./plan";
 
@@ -23,10 +24,10 @@ export function changeItem(doc: Doc, id: number, change: (item: Item, room: Plan
 }
 
 /** A new piece in a free spot, away from the doors. Null when the room is full. */
-export function addItem(doc: Doc, kind: Kind, more: Partial<Item> = {}): Made | null {
+export function addItem(doc: Doc, kind: Kind, more: Partial<Item> = {}, grid: Grid = metric): Made | null {
   const plan = planOf(doc);
   if (plan.items.length >= limits.items) return null;
-  const item = { ...place(plan, kind, undefined, keepFree(plan)), ...more };
+  const item = { ...place(plan, kind, { avoid: keepFree(plan), grid }), ...more };
   return { doc: withItems(doc, [...plan.items, item]), id: item.id };
 }
 
@@ -34,7 +35,7 @@ export function copyItem(doc: Doc, id: number): Made | null {
   const plan = planOf(doc);
   const original = plan.items.find((one) => one.id === id);
   if (!original || plan.items.length >= limits.items) return null;
-  const item = place(plan, original.kind, original);
+  const item = place(plan, original.kind, { copy: original });
   return { doc: withItems(doc, [...plan.items, item]), id: item.id };
 }
 
@@ -45,7 +46,7 @@ export function resizeItem(item: Item, room: Plan, size: Partial<Pick<Item, "w" 
   const before = footprint(item);
   const next = { ...item, ...size };
   const after = footprint(fit(next, room));
-  const hold = (at: number, was: number, is: number, long: number) => (at === 0 ? 0 : at + was >= long ? long - is : Math.round(at + (was - is) / 2));
+  const hold = (at: number, was: number, is: number, long: number) => (at < hair ? 0 : at + was > long - hair ? long - is : at + halved(was - is, true));
   return fit({ ...next, x: hold(item.x, before.w, after.w, room.w), y: hold(item.y, before.d, after.d, room.d) }, room);
 }
 
@@ -60,8 +61,8 @@ export function changeOpening(doc: Doc, id: number, change: (opening: Opening, r
   return next ? withOpenings(doc, shell.openings.map((one) => (one.id === id ? next : one))) : doc;
 }
 
-export function addOpening(doc: Doc, kind: OpeningKind): Made | null {
-  const opening = placeOpening(doc.shell, kind);
+export function addOpening(doc: Doc, kind: OpeningKind, grid: Grid = metric): Made | null {
+  const opening = placeOpening(doc.shell, kind, grid);
   return opening && { doc: withOpenings(doc, [...doc.shell.openings, opening]), id: opening.id };
 }
 
@@ -71,9 +72,9 @@ export const removeOpening = (doc: Doc, id: number): Doc => withOpenings(doc, do
 export function resizeRoom(doc: Doc, size: Partial<Pick<Shell, "w" | "d" | "h">>): Doc {
   const { shell } = doc;
   const next = {
-    w: clamp(Math.round(size.w ?? shell.w), ...limits.side),
-    d: clamp(Math.round(size.d ?? shell.d), ...limits.side),
-    h: clamp(Math.round(size.h ?? shell.h), ...limits.height),
+    w: tidy(clamp(size.w ?? shell.w, ...limits.side)),
+    d: tidy(clamp(size.d ?? shell.d, ...limits.side)),
+    h: tidy(clamp(size.h ?? shell.h, ...limits.height)),
   };
   const openings: Opening[] = [];
   for (const one of shell.openings) {
@@ -83,8 +84,8 @@ export function resizeRoom(doc: Doc, size: Partial<Pick<Shell, "w" | "d" | "h">>
   const layouts = doc.layouts.map((items) =>
     items.map((item) => {
       const { w, d } = footprint(item);
-      const x = item.x > 0 && item.x + w >= shell.w ? next.w - w : item.x;
-      const y = item.y > 0 && item.y + d >= shell.d ? next.d - d : item.y;
+      const x = item.x > 0 && item.x + w > shell.w - hair ? next.w - w : item.x;
+      const y = item.y > 0 && item.y + d > shell.d - hair ? next.d - d : item.y;
       return fit({ ...item, x, y }, next);
     }),
   );
