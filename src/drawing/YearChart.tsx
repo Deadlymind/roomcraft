@@ -1,6 +1,6 @@
 "use client";
 // A year of sun: weeks from left to right, hours from top to bottom.
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dayOf, type Week } from "@/room/sun";
 import { useLocale } from "@/use-locale";
 import { calendarDay, clock, monthName } from "./units";
@@ -11,6 +11,38 @@ const wide = 730;
 const high = 400;
 const across = (day: number) => ((day - 1) / 365) * wide;
 const down = (time: number) => ((Math.min(last, Math.max(first, time)) - first) / (last - first)) * high;
+/** Where each month begins, as a part of the year. */
+const begins = Array.from({ length: 12 }, (_, month) => ({ month, at: across(dayOf(month + 1, 1)) / wide }));
+/** Pixels between two names. */
+const air = 6;
+
+/** The names of the months: all of them, or every second, third or fourth one where the language needs more room than there is. */
+function Months() {
+  useLocale();
+  const row = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(2);
+  useEffect(() => {
+    const box = row.current;
+    if (!box) return;
+    const names = Array.from(box.children, (one) => one as HTMLElement);
+    const watcher = new ResizeObserver(() => {
+      const width = box.clientWidth;
+      const fits = (every: number) => begins.every(({ month, at }) => month % every > 0 || at * width + names[month].offsetWidth <= (begins[month + every] ? begins[month + every].at * width - air : width));
+      setStep([1, 2, 3, 4].find(fits) ?? 6);
+    });
+    for (const one of [box, ...names]) watcher.observe(one);
+    return () => watcher.disconnect();
+  }, []);
+  return (
+    <div ref={row} className="year-months" aria-hidden="true">
+      {begins.map(({ month, at }) => (
+        <span key={month} className={month % step ? "left-out" : undefined} style={{ left: month % step ? 0 : `${at * 100}%` }}>
+          {monthName(month)}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 type Props = {
   weeks: readonly Week[];
@@ -55,13 +87,7 @@ export function YearChart({ weeks, day, time, onPick, label }: Props) {
       </svg>
       <i className="year-dot" style={{ left: `calc(var(--hours) + (100% - var(--hours)) * ${(across(day) / wide).toFixed(4)})`, top: `calc(var(--high) * ${(down(time) / high).toFixed(4)})` }} />
       <input type="range" min={1} max={365} value={day} onChange={(event) => onPick(Number(event.currentTarget.value))} aria-label="Day of the year" aria-valuetext={calendarDay(day)} />
-      <div className="year-months" aria-hidden="true">
-        {Array.from({ length: 12 }, (_, month) => (
-          <span key={monthName(month)} style={{ left: `${(across(dayOf(month + 1, 1)) / wide) * 100}%` }}>
-            {monthName(month)}
-          </span>
-        ))}
-      </div>
+      <Months />
     </div>
   );
 }

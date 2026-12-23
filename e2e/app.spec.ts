@@ -1234,6 +1234,28 @@ test("on a slow computer the first picture is sharp before those further down ar
   expect(Math.min(...(await seen()))).toBeGreaterThanOrEqual(99);
 });
 
+test("the names of the months under a year of sun never touch", async ({ page }) => {
+  const row = async () =>
+    page.locator(".year-months").evaluate((months) => {
+      const shown = [...months.children].filter((one) => getComputedStyle(one).visibility === "visible").map((one) => one.getBoundingClientRect());
+      const gaps = shown.slice(1).map((one, i) => one.left - shown[i].right);
+      return shown.length >= 3 && Math.min(...gaps) >= 5 && shown[shown.length - 1].right <= months.getBoundingClientRect().right + 1 ? "apart" : `${shown.length} names, gaps ${gaps.map(Math.round)}`;
+    });
+  // Languages with short names, and with the longest ones
+  for (const lang of ["en", "ru", "ar", "bn", "vi"]) {
+    await page.goto(`/?lang=${lang}`);
+    await settle(page);
+    for (const width of [1440, 1100, 900, 660, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(row, { message: `${lang}, ${width}` }).toBe("apart");
+    }
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await openEditor(page, `/editor/?lang=${lang}`);
+    await page.locator("#tab-sun").click();
+    await expect.poll(row, { message: `${lang}, in the editor` }).toBe("apart");
+  }
+});
+
 test("no name in the header is cut in two, in any language", async ({ page }) => {
   await page.goto("/faq/");
   await settle(page);

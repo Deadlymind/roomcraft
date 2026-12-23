@@ -89,9 +89,9 @@
 }
 .year-months span {
   position: absolute;
+  white-space: nowrap;
 }
-@media (max-width: 620px) {
-  .year-months span:nth-child(even) {
-    display: none;
-  }
+/* Not shown, but still measured */
+.year-months .left-out {
+  visibility: hidden;
 }

@@ -1185,9 +1185,6 @@
 .sun-year .year-chart {
   --high: 200px;
 }
-.sun-year .year-months span:not(:nth-child(3n + 1)) {
-  display: none;
-}
 
 /* The list */
 .list li {
