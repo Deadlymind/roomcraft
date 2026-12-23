@@ -1104,6 +1104,9 @@ test.describe("work from the classic design", () => {
     expect(turned).not.toBe(text);
     await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draft, turned]);
     await page.reload();
+    // A piece that gets the focus before the page is awake is not chosen.
+    await settle(page);
+    await expect(page.locator(".stage canvas[data-painted]").first()).toBeAttached();
     await inRoom(page, 1).focus();
     await expect(number(page, "To the left wall")).toHaveValue("60");
     await page.waitForTimeout(800);
