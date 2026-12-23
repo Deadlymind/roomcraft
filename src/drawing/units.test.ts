@@ -25,6 +25,10 @@ describe("lengths that people type", () => {
     ["1.8", 180],
     ["2,00", 200],
     ["1800 mm", 180],
+    ["1 800 mm", 180],
+    ["1'800 mm", 180],
+    ["1.800 mm", 180],
+    ["180 cm.", 180],
     ["180 см", 180],
     ["١٨٠", 180],
     ["१८०", 180],
@@ -61,6 +65,9 @@ describe("lengths that people type", () => {
     ["2.5", 76.2],
     ["180 cm", 180],
     ["1.80 m", 180],
+    // One foot and 800 millimetres would be 110.5.
+    ["1 800 mm", 180],
+    ["1’800 mm", 180],
   ])("%s is read where inches are shown", (text, cm) => {
     expect(readLength(text, { ...people, unit: "in" })).toBe(cm);
   });

@@ -107,8 +107,6 @@ export function Workspace() {
   useEffect(() => {
     const first = (event: KeyboardEvent) => {
       pressed.current = event.key;
-      // While a sheet is open, Escape closes it and does nothing else.
-      if (event.key === "Escape" && document.querySelector(":popover-open:not(.k-toasts)")) event.stopPropagation();
     };
     window.addEventListener("keydown", first, true);
     return () => window.removeEventListener("keydown", first, true);

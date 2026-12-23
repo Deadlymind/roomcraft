@@ -1237,7 +1237,7 @@
 .drop {
   position: fixed;
   inset: auto;
-  max-width: calc(100vw - 16px);
+  max-width: calc(100% - 16px);
   max-height: calc(100svh - 16px);
   margin: 0;
   padding: 8px;
@@ -1316,7 +1316,7 @@
 
 /* Other rooms */
 .rooms {
-  width: min(1000px, calc(100vw - 24px));
+  width: min(1000px, calc(100% - 24px));
   max-height: calc(100svh - 24px);
   padding: 22px clamp(18px, 3vw, 36px) 32px;
   border: 8px solid var(--cut);

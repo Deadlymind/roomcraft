@@ -121,10 +121,12 @@ export function readLength(text: string, { min, max, unit: shown = unit() }: { m
     .toLowerCase()
     .replace(/[½¼¾⅛⅜⅝⅞]/g, (one) => ` ${vulgar[one]}`)
     .replace(/[,٫]/g, ".")
+    // "1 800 mm" and "1'800 mm" are one number.
+    .replace(/(\d)['’\s](\d{3})(?!\d)/g, "$1$2")
     .replace(/["“”„″]|['‘’′]{2}/g, " in ")
     .replace(/['‘’′`´]/g, " ft ")
     .replace(/(ft|in)\s*(?:\.|-)/g, "$1 ")
-    .trim();
+    .replace(/[\s.]+$/, "");
   const amounts: { value: number; size: number | null; written: string }[] = [];
   const next = /\s*(?:(\d+)\s*\/\s*(\d+)|(\d+(?:\.\d*)?|\.\d+)(?:\s+(\d+)\s*\/\s*(\d+))?)\s*(\p{L}[\p{L}\p{M}]*)?/uy;
   while (next.lastIndex < clean.length) {
@@ -134,7 +136,9 @@ export function readLength(text: string, { min, max, unit: shown = unit() }: { m
     const value = over ? Number(over) / Number(under) : Number(number) + (upper ? Number(upper) / Number(lower) : 0);
     const known = name ? unitNames.find(([like]) => like.test(name)) : undefined;
     if (!Number.isFinite(value) || (name && !known)) return null;
-    amounts.push({ value, size: known ? known[1] : null, written: number ?? "" });
+    // Nobody measures a thousandth of a millimetre, so the point in "1.800 mm" is one between thousands.
+    const thousands = known?.[1] === 0.1 && /\.\d{3}$/.test(number ?? "") ? 1000 : 1;
+    amounts.push({ value: value * thousands, size: known ? known[1] : null, written: number ?? "" });
   }
   const [first, second, ...more] = amounts;
   if (!first || more.length) return null;
