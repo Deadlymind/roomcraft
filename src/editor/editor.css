@@ -1574,6 +1574,14 @@
   .tabs .tab-add {
     display: grid;
   }
+  /* The words are not equally long: "Gegenstand" needs more room than "Neu". */
+  html:not([lang="en"]) .tabs button {
+    flex: 1 1 auto;
+    min-width: min-content;
+    font-size: clamp(13.5px, 3.9vw, 15px);
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
   /* Two layouts take the whole screen, one below the other, until one of them is chosen. */
   .studio:has(.compare) {
     grid-template: "bar" auto "stage" minmax(0, 1fr) "sill" auto / minmax(0, 1fr);
