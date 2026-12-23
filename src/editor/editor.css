@@ -616,6 +616,11 @@
   max-width: 116px;
   padding: 6px 8px 0;
 }
+/* "Waschmaschine" is a little wider than its place and gets a hyphen there, or stands out by a letter. */
+html:not([lang="en"]) .frieze-row li button > span:last-child {
+  overflow-wrap: normal;
+  hyphens: auto;
+}
 .frieze-stand {
   display: flex;
   align-items: flex-end;
@@ -770,6 +775,16 @@
   border-block-end: 3px solid transparent;
   background: transparent;
   font-size: 18px;
+}
+/* Five names share a narrow column: "Предмет" needs more room than "Piece", and none is torn. */
+@media (min-width: 901px) {
+  html:not([lang="en"]) .tabs button {
+    min-width: min-content;
+    padding-inline: 5px;
+    font-size: 16.5px;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
 }
 .tabs button:hover {
   background: var(--wash);
