@@ -11,7 +11,7 @@ import { alongAt, labelSpot, labelSpots, outlineOf, outlineOfOpening, pick, pick
 import { build, type Mesh, rgb, stride, surface } from "./shapes";
 import { buildCeiling, buildShell } from "./shell";
 import { edgesOf, solidity } from "./veil";
-import { ahead, enter, look, step } from "./walker";
+import { ahead, enter, indoors, look, step } from "./walker";
 
 const lounge = planOf(sample("Lounge"));
 const [width, height] = [1000, 560];
@@ -321,6 +321,12 @@ describe("walking through the room", () => {
   it("lets nobody get stuck in a piece that was just put there", () => {
     const plan: Plan = { ...planOf(sample("Empty")), items: [piece("Wardrobe", 1, 150, 100)] };
     expect(step(plan, { x: 200, y: 130, turn: 0, tilt: 0 }, 0, 20).y).toBe(150);
+  });
+
+  it("takes nobody outside when the room gets smaller", () => {
+    const stand = { x: 650, y: 400, turn: 30, tilt: -6 };
+    expect(indoors(lounge, stand)).toBe(stand);
+    expect(indoors({ ...lounge, w: 300, d: 150 }, stand)).toEqual({ x: 278, y: 128, turn: 30, tilt: -6 });
   });
 
   it("turns the head all the way round, but not over backwards", () => {

@@ -27,6 +27,12 @@ export function enter(plan: Plan): Stand {
   return { x, y, turn: Math.hypot(x - middle[0], y - middle[1]) < 20 ? 0 : toward(x, y, middle), tilt: -6 };
 }
 
+/** The same place after the walls have moved. Whoever would stand outside comes back in. */
+export function indoors(plan: Plan, stand: Stand): Stand {
+  const [x, y] = inside(plan, stand.x, stand.y);
+  return x === stand.x && y === stand.y ? stand : { ...stand, x, y };
+}
+
 /** One step. Walls and furniture stop it, but one can slide along them. */
 export function step(plan: Plan, stand: Stand, dx: number, dy: number): Stand {
   const stuck = inTheWay(plan, stand.x, stand.y);

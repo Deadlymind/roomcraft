@@ -1,10 +1,10 @@
 "use client";
 // Where one looks from: round the room from outside, straight down on the plan, or standing in it.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clamp, type Point } from "@/room/geometry";
 import type { Plan } from "@/room/plan";
 import { type Orbit, type Stand, startOrbit } from "@/scene/camera";
-import { ahead, enter, look, step } from "@/scene/walker";
+import { ahead, enter, indoors, look, step } from "@/scene/walker";
 
 export type View = "room" | "plan" | "inside";
 export type LookState = ReturnType<typeof useLook>;
@@ -21,7 +21,9 @@ export function useLook(plan: Plan) {
   /** The 3D view that comes back when one leaves the plan. */
   const [solid, setSolid] = useState<"room" | "inside">("room");
   const [orbit, setOrbit] = useState<Orbit>(() => startOrbit(plan));
-  const [stand, setStand] = useState<Stand | null>(null);
+  const [stood, setStand] = useState<Stand | null>(null);
+  // A room that gets smaller must not leave anybody outside, where there is nothing to see.
+  const stand = useMemo(() => stood && indoors(plan, stood), [plan, stood]);
   /** Whether somebody who came in has looked round yet. */
   const [moved, setMoved] = useState(false);
   // Walking goes on between two renders, so it reads the newest place and room from here.
@@ -34,6 +36,9 @@ export function useLook(plan: Plan) {
     here.current = next;
     setStand(next);
   }, []);
+  useEffect(() => {
+    if (here.current) put(indoors(plan, here.current));
+  }, [plan, put]);
 
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);

@@ -14,20 +14,26 @@
 .year-night {
   fill: #14392f;
 }
-.dark .year-night {
-  fill: #0f1b18;
+@media screen {
+  .dark .year-night {
+    fill: #0f1b18;
+  }
 }
 .year-day {
   fill: #fff3d6;
 }
-.dark .year-day {
-  fill: #6f8a7c;
+@media screen {
+  .dark .year-day {
+    fill: #6f8a7c;
+  }
 }
 .year-sun rect {
   fill: #c98b12;
 }
-.dark .year-sun rect {
-  fill: #ffd27a;
+@media screen {
+  .dark .year-sun rect {
+    fill: #ffd27a;
+  }
 }
 .year-grid {
   stroke: rgb(20 57 47 / 0.16);
@@ -38,8 +44,10 @@
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
-.dark .year-mark {
-  stroke: #fff;
+@media screen {
+  .dark .year-mark {
+    stroke: #fff;
+  }
 }
 .year-dot {
   position: absolute;
@@ -50,8 +58,10 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
-.dark .year-dot {
-  background: #fff;
+@media screen {
+  .dark .year-dot {
+    background: #fff;
+  }
 }
 .year-hours {
   position: absolute;

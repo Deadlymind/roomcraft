@@ -429,6 +429,8 @@ test.describe("in the editor", () => {
   test("no width of a way covers another one", async ({ page }) => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page, "/editor/#start=Kitchen");
+    // The link leads into the room. From there one never sees all of it.
+    await page.getByRole("radio", { name: "Room", exact: true }).check();
     await stage(page).getByRole("button", { name: /^Walkways/ }).click();
     const signs = page.locator(".stage .mark-label");
     await expect(signs.first()).toBeVisible();
@@ -462,6 +464,18 @@ test.describe("in the editor", () => {
     if (!box) throw new Error("No stage");
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.97 - 60);
     await expect(place).not.toHaveAttribute("transform", before);
+    // The walls come nearer, and nobody is left outside of them.
+    await openTab(page, "Room");
+    for (const side of ["Width", "Depth"]) {
+      await number(page, side).fill("150");
+      await number(page, side).press("Enter");
+    }
+    await expect
+      .poll(async () => {
+        const [x, y] = ((await stood()).match(/[\d.]+/g) ?? []).map(Number);
+        return x > 20 && x < 130 && y > 20 && y < 130;
+      })
+      .toBe(true);
   });
 
   test("the sun follows the day, the city and the way the room faces", async ({ page }) => {
@@ -1166,6 +1180,10 @@ test("the print command of the browser brings the room and its plan onto one she
   await expect(page.locator(".second .plan")).toBeVisible();
   await expect(page.locator(".bar-title")).toHaveValue("Lounge");
   for (const control of [".skip", ".head nav", ".stage-tools", ".sill", ".frieze", ".panel", ".foot"]) await expect(page.locator(control).first()).toBeHidden();
+  // In the dark theme the letters would be pale on white paper, and the edge of the sheet black.
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  expect(await page.evaluate(() => [getComputedStyle(document.body).color, getComputedStyle(document.documentElement).colorScheme])).toEqual(["rgb(20, 57, 47)", "light"]);
 });
 
 test("in a contrast theme of the system one sees what is chosen and which colours there are", async ({ page }) => {

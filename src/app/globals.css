@@ -35,25 +35,28 @@
   --k-font: var(--font);
   --k-display: var(--font);
 }
-.dark {
-  color-scheme: dark;
-  --ground: #14231f;
-  --sheet: #20372f;
-  --light: #ffd27a;
-  --ink: #f6eadf;
-  --muted: #b6c7be;
-  --line: rgb(246 234 223 / 0.24);
-  --edge: rgb(246 234 223 / 0.6);
-  --wash: rgb(246 234 223 / 0.09);
-  --cut: #3d6b5a;
-  --on-cut: #fff7ee;
-  --on-cut-muted: #e2ebe4;
-  --sun: #ffd27a;
-  --sun-edge: #14231f;
-  --red: #ff9a83;
-  --on-red: #2a0b06;
-  --good: #a9d3bd;
-  --tint: 40%;
+/* On paper everything is light, whichever theme is on. */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --ground: #14231f;
+    --sheet: #20372f;
+    --light: #ffd27a;
+    --ink: #f6eadf;
+    --muted: #b6c7be;
+    --line: rgb(246 234 223 / 0.24);
+    --edge: rgb(246 234 223 / 0.6);
+    --wash: rgb(246 234 223 / 0.09);
+    --cut: #3d6b5a;
+    --on-cut: #fff7ee;
+    --on-cut-muted: #e2ebe4;
+    --sun: #ffd27a;
+    --sun-edge: #14231f;
+    --red: #ff9a83;
+    --on-red: #2a0b06;
+    --good: #a9d3bd;
+    --tint: 40%;
+  }
 }
 
 *,
@@ -308,6 +311,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 /* On paper there is nothing to press. */
 @media print {
+  /* The theme writes its scheme on the element itself, and the edge of the sheet would be black. */
+  html {
+    color-scheme: light !important;
+  }
   .skip,
   .head > :not(.mark),
   .foot {
