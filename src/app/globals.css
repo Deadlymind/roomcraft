@@ -334,3 +334,19 @@
     }
   }
 }
+
+/* Long names of furniture stay whole: the tiles are wider in other languages, and the sign for "add" stands closer. */
+html:not([lang="en"]) .inventory {
+  grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr)) !important;
+}
+html:not([lang="en"]) .inventory button {
+  overflow-wrap: normal;
+  hyphens: manual;
+  font-size: 12.5px;
+}
+@media (max-width: 660px) {
+  html:not([lang="en"]) .inventory {
+    grid-template-columns: none !important;
+    grid-auto-columns: max(146px, 44%) !important;
+  }
+}
