@@ -1,8 +1,8 @@
 // Standing and walking in a room at eye level.
 import { roleOf } from "@/room/catalog";
-import { clamp, meets, type Point } from "@/room/geometry";
+import { clamp, type Point, shares } from "@/room/geometry";
 import { isWay, onWall } from "@/room/openings";
-import { type Plan, rectOf } from "@/room/plan";
+import { footOf, type Plan } from "@/room/plan";
 import type { Stand } from "./camera";
 
 /** How close to walls and furniture one gets, in centimetres. */
@@ -12,7 +12,7 @@ const low = 30;
 
 const inTheWay = (plan: Plan, x: number, y: number): boolean => {
   const body = { x: x - shoulder / 2, y: y - shoulder / 2, w: shoulder, d: shoulder };
-  return plan.items.some((item) => roleOf(item.kind) !== "flat" && item.h > low && meets(rectOf(item), body));
+  return plan.items.some((item) => roleOf(item.kind) !== "flat" && item.h > low && shares(footOf(item), body));
 };
 const inside = (plan: Plan, x: number, y: number): Point => [clamp(x, Math.min(shoulder, plan.w / 2), Math.max(plan.w - shoulder, plan.w / 2)), clamp(y, Math.min(shoulder, plan.d / 2), Math.max(plan.d - shoulder, plan.d / 2))];
 const toward = (x: number, y: number, to: Point): number => (Math.round((Math.atan2(to[0] - x, y - to[1]) * 180) / Math.PI) + 360) % 360;

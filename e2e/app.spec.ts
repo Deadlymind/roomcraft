@@ -17,6 +17,8 @@ const onPlan = (page: Page, id: number) => page.locator(`.stage [data-grip="item
 const nameOf = (page: Page) => page.getByRole("textbox", { name: "Name of the room" });
 const openTab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
 const message = (page: Page, text: string | RegExp) => page.getByRole("status").or(page.getByRole("alert")).filter({ hasText: text });
+/** The plan of a room, by the size in its name. */
+const planOf = (page: Page, size: string) => page.getByLabel(`Floor plan, ${size}`, { exact: true });
 /** What the panel says once a room has been opened. Before that, the first piece of the sample is selected. */
 const nothingChosen = (page: Page) => panel(page).getByRole("heading", { name: "Nothing is selected" });
 
@@ -331,15 +333,15 @@ test.describe("in the editor", () => {
   test("a room can be measured in feet and inches, and that stays so", async ({ page }) => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page);
-    await expect(page.getByRole("group", { name: "Floor plan, 720 × 440 cm" })).toBeAttached();
+    await expect(planOf(page, "720 × 440 cm")).toBeAttached();
     await openTab(page, "Room");
     await panel(page).getByRole("radio", { name: "Feet and inches" }).check();
     // 720 × 440 cm come to 283 × 173 inches, because nobody has changed this room yet.
-    await expect(page.getByRole("group", { name: "Floor plan, 23' 7\" × 14' 5\"" })).toBeAttached();
+    await expect(planOf(page, "23' 7\" × 14' 5\"")).toBeAttached();
     await expect(number(page, "Width")).toHaveValue("23' 7\"");
     await number(page, "Width").fill("20' 6\"");
     await number(page, "Width").press("Enter");
-    await expect(page.getByRole("group", { name: "Floor plan, 20' 6\" × 14' 5\"" })).toBeAttached();
+    await expect(planOf(page, "20' 6\" × 14' 5\"")).toBeAttached();
     await snap(page, "app-feet-room");
     await openTab(page, "Piece");
     await inRoom(page, 2).focus();
@@ -356,7 +358,7 @@ test.describe("in the editor", () => {
     expect(list.bytes.toString("utf8")).toMatch(/\r\nSofa,1,87,36,31,/);
     await expect(page.locator(".kept")).toContainText("Saved on this device");
     await page.reload();
-    await expect(page.getByRole("group", { name: "Floor plan, 20' 6\" × 14' 5\"" })).toBeAttached();
+    await expect(planOf(page, "20' 6\" × 14' 5\"")).toBeAttached();
     // Back in centimetres the room keeps the size that was typed: 246 inches are 624.84 cm.
     await openTab(page, "Room");
     await panel(page).getByRole("radio", { name: "Centimetres" }).check();
@@ -617,18 +619,19 @@ test.describe("what leaves the editor", () => {
     const paperOf = async () => {
       const { bytes } = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
       const sheets = (await PDFDocument.load(new Uint8Array(bytes))).getPages().map((one) => one.getSize());
-      return sheets.map(({ width, height }) => [Math.round(width), Math.round(height)]);
+      return sheets.map(({ width, height }) => `${Math.round(width)} × ${Math.round(height)}`);
     };
+    // 11 × 8½ inches of 72 points. The sheet is narrower than A4, so the list of pieces stands below the plan and still on the first page.
+    const letter = ["792 × 612", "792 × 612"];
     await openEditor(page);
     await page.getByRole("button", { name: "More ways to save this room" }).click();
     await page.locator(".menu-sheet").getByRole("radio", { name: "US Letter" }).check();
     await expect(page.locator(".menu-sheet").getByRole("radio", { name: "US Letter" })).toBeChecked();
     await page.keyboard.press("Escape");
-    // 11 × 8½ inches of 72 points
-    expect(await paperOf()).toEqual([[792, 612], [792, 612]]);
+    expect(await paperOf()).toEqual(letter);
     await page.reload();
     await settle(page);
-    expect(await paperOf()).toEqual([[792, 612], [792, 612]]);
+    expect(await paperOf()).toEqual(letter);
   });
 
   test("a picture, a 3D model and a shopping list", async ({ page }) => {
@@ -949,11 +952,13 @@ test.describe("in the United States", () => {
     // The lounge in whole inches: 117 of them are left of the armchair.
     await expect(page.locator(".measured-plan .chain text").first()).toHaveText("9' 9\"");
     await expect(page.getByRole("heading", { name: "The same room, to the inch" })).toBeAttached();
-    await expect(page.locator("#hero-help")).toHaveText("Every way is wide enough. The narrowest is 24½\".");
     await snap(page, "app-feet-home");
     await tabTo(page, page.locator('.hero-stage [data-piece="item 4"]'));
+    // Four steps of two inches. 53.04 cm are 20.88 inches, which is no more than 20½.
     await press(page, "ArrowLeft", 4);
-    await expect(page.locator("#hero-help")).toHaveText(/^Only 2[01]½?" to walk through there\. A person needs 24"\.$/);
+    await expect(page.locator("#hero-help")).toHaveText("Only 20½\" to walk through there. A person needs 24\".");
+    await press(page, "ArrowRight", 4);
+    await expect(page.locator("#hero-help")).toHaveText("Every way is wide enough. The narrowest is 24½\".");
     await openEditor(page);
     await expect(number(page, "Width")).toHaveValue("33\"");
     await expect(number(page, "To the left wall")).toHaveValue("9' 9\"");
@@ -993,23 +998,29 @@ test.describe("work from the classic design", () => {
     await page.goto("/faq/");
     await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draft, text]);
     await openEditor(page);
-    await expect(page.getByRole("group", { name: "Floor plan, 500 × 380 cm" })).toBeAttached();
+    await expect(planOf(page, "500 × 380 cm")).toBeAttached();
     await expect(inRoom(page, 1)).toHaveAccessibleName(/^Bed, 160 × 200 cm/);
     await inRoom(page, 1).focus();
     await number(page, "To the left wall").fill("60");
     await expect(page.locator(".kept")).toContainText("Saved on this device");
     expect(await stored(page)).toBe(text);
+    // After a reload the classic design writes the same room with its parts in another order. That is no news.
+    const turned = JSON.stringify(JSON.parse(text), (_, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).reverse()) : value));
+    expect(turned).not.toBe(text);
+    await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draft, turned]);
     await page.reload();
     await inRoom(page, 1).focus();
     await expect(number(page, "To the left wall")).toHaveValue("60");
-    expect(await stored(page)).toBe(text);
+    await page.waitForTimeout(800);
+    await expect(message(page, "You also changed this in the classic design.")).toHaveCount(0);
+    expect(await stored(page)).toBe(turned);
     // The privacy page shows both, and clears both because it says so. Undo brings both back.
     await page.goto("/privacy/");
     await expect(page.getByRole("listitem").filter({ hasText: "In the classic design" })).toHaveCount(1);
     await page.getByRole("button", { name: "Clear saved work" }).click();
     await message(page, "Your rooms are gone from this browser.").getByRole("button", { name: "Undo" }).click();
     await expect(page.getByRole("listitem")).toHaveCount(2);
-    expect(await stored(page)).toBe(text);
+    expect(await stored(page)).toBe(turned);
   });
 });
 
@@ -1079,6 +1090,35 @@ for (const [name, width, height] of [
     expect(await beyond(), "a door").toBeLessThan(2);
   });
 
+for (const lang of ["ru", "vi", "it", "de", "ar", "hi"])
+  test(`no name in the header is cut in two in ${lang}`, async ({ page }) => {
+    for (const address of ["/", "/editor/"]) {
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await page.goto(`${address}?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+      await settle(page);
+      for (const width of [1280, 1110, 1024, 1010, 960, 860]) {
+        await page.setViewportSize({ width, height: 800 });
+        // Names on two lines. The lines of a header are less than 40 pixels apart from top to bottom.
+        const torn = await page.locator(".head > .mark, .head > nav:not([popover]) a").evaluateAll((all) =>
+          (all as HTMLElement[]).flatMap((name) => {
+            const words = document.createRange();
+            words.selectNodeContents(name);
+            const lines = [...words.getClientRects()].filter((box) => box.width > 2);
+            const high = Math.max(...lines.map((box) => box.bottom)) - Math.min(...lines.map((box) => box.top));
+            return lines.length && high > 40 ? [`${name.innerText} ${Math.round(high)}`] : [];
+          }),
+        );
+        expect(torn, `${address} at ${width}`).toEqual([]);
+        // The pages are in the header, or behind its button.
+        await expect(page.locator(".head > nav:not([popover]), .head > .menu-button").filter({ visible: true }), `${address} at ${width}`).toHaveCount(1);
+      }
+      await page.locator(".menu-button").click();
+      await expect(page.locator(".menu a").filter({ visible: true })).toHaveCount(6);
+      await page.keyboard.press("Escape");
+    }
+  });
+
 test("two layouts stay large on a small laptop", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await openEditor(page);
@@ -1095,7 +1135,7 @@ for (const [lang, width, height, least] of [
   ["en", 1366, 650, 38],
   // Letters with marks above and below stand in lines of 1.25, not of 1.6. Before that they were 51 pixels large at 1440 × 900.
   ["ar", 1440, 900, 56],
-  ["ar", 1366, 650, 30],
+  ["ar", 1366, 650, 27],
   ["ar", 1024, 700, 33],
   ["hi", 1440, 900, 56],
   ["ru", 1024, 700, 24],

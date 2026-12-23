@@ -280,6 +280,14 @@ describe("walking through the room", () => {
     expect(now.x).toBeLessThan(plan.w);
   });
 
+  it("goes past a round table where a square one would be in the way", () => {
+    const at = { x: 185, y: 185, turn: 0, tilt: 0 };
+    const plan = (kind: "Round table" | "Table"): Plan => ({ ...planOf(sample("Empty")), w: 500, d: 500, items: [piece(kind, 1, 200, 200, 0, { w: 110, d: 110, h: 75 })] });
+    // The shoulders then reach to 216 each way: over the corner of the square, 55.2 cm from the middle of a circle of 55.
+    expect(step(plan("Round table"), at, 20, 20)).toMatchObject({ x: 205, y: 205 });
+    expect(step(plan("Table"), at, 20, 20)).toMatchObject({ x: 205, y: 185 });
+  });
+
   it("lets nobody get stuck in a piece that was just put there", () => {
     const plan: Plan = { ...planOf(sample("Empty")), items: [piece("Wardrobe", 1, 150, 100)] };
     expect(step(plan, { x: 200, y: 130, turn: 0, tilt: 0 }, 0, 20).y).toBe(150);

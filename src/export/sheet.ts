@@ -40,6 +40,26 @@ export function positions(items: readonly Item[]): Map<number, number> {
   return new Map(listOf(items).flatMap((row, index) => row.ids.map((id) => [id, index + 1] as const)));
 }
 
+/** The table of the pieces on paper, in points: its head, its lines, how wide it is, and how far it stays from the drawing. */
+export const table = { head: 14, line: 14.5, least: 200, most: 300, gap: 24 } as const;
+type Column = { /** From the margin where a line of text begins. */ from: number; /** From the upper margin. */ down: number; w: number; lines: number };
+
+/**
+ * Where the list of pieces stands on the sheet with the plan: beside the drawing, or in columns below it when all of
+ * it finds room there. Without either the list has no column here and gets a page of its own.
+ */
+export function listColumns(space: { w: number; h: number }, drawn: { w: number; h: number }, count: number): Column[] {
+  const { head, line, least, most, gap } = table;
+  const beside = space.w - drawn.w - gap;
+  if (beside >= least) return [{ from: drawn.w + gap, down: 0, w: Math.min(beside, most), lines: Math.floor((space.h - head) / line) }];
+  const down = drawn.h + gap;
+  const room = Math.floor((space.h - down - head) / line);
+  if (room < 1) return [];
+  const many = Math.max(1, Math.ceil(count / room));
+  const w = Math.min(most, (space.w - gap * (many - 1)) / many);
+  return w < least ? [] : Array.from({ length: many }, (_, index) => ({ from: index * (w + gap), down, w, lines: Math.max(1, Math.ceil(count / many)) }));
+}
+
 export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: Options): Sheet {
   const marks: Mark[] = [];
   const path = (d: string, look: Omit<Extract<Mark, { type: "path" }>, "type" | "d">) => marks.push({ type: "path", d, ...look });

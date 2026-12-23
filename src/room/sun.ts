@@ -48,9 +48,14 @@ export function offsetOf(zone: string, day: number, year = plainYear()): number 
   return ahead;
 }
 
-/** What to add to a clock to get the time of the sun, whose noon is when it stands highest. */
+/**
+ * What to add to a clock to get the time of the sun, whose noon is when it stands highest. At most half a day:
+ * the clocks of Samoa are 13 hours ahead, although it lies far in the west. There it is only another day.
+ */
 function sunShift({ place, day }: Sky, year = plainYear()): number {
-  return place.zone ? 4 * place.lon + season(day).late - offsetOf(place.zone, day, year) : 0;
+  if (!place.zone) return 0;
+  const shift = 4 * place.lon + season(day).late - offsetOf(place.zone, day, year);
+  return shift - 1440 * Math.round(shift / 1440);
 }
 
 export type Sun = { /** Unit vector from the room towards the sun. */ toward: Vec; /** Degrees above the horizon. */ altitude: number; /** Degrees clockwise from north. */ azimuth: number };

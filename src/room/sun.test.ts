@@ -161,9 +161,19 @@ describe("the place", () => {
     for (const one of places) {
       expect(Math.abs(one.lat), one.zone).toBeLessThan(90);
       expect(Math.abs(one.lon), one.zone).toBeLessThanOrEqual(180);
-      // Local noon by the clock is never far from noon by the sun.
-      expect(Math.abs(offsetOf(one.zone, 15, year) - one.lon * 4), one.zone).toBeLessThan(200);
+      // Local noon by the clock is never far from noon by the sun, in the middle between its rise and its fall.
+      const [rise, set] = daylight({ north: 0, day: 15, place: one }, year);
+      expect(Math.abs((rise + set) / 2 - 720), one.zone).toBeLessThan(200);
     }
+  });
+
+  it("knows on which side of the date line the clocks are", () => {
+    const samoa = { north: 0, day: dayOf(6, 21), place: guessPlace("Pacific/Apia") };
+    const [rise, set] = daylight(samoa, year);
+    // 13.8 degrees south and 171.8 west, with clocks 13 hours ahead: the sun is highest at 12:29, and 5 hours 39 minutes up before that.
+    expect(Math.abs(rise - minutes(6, 49.5))).toBeLessThan(2);
+    expect(Math.abs(set - minutes(18, 8))).toBeLessThan(2);
+    expect(sunAt(samoa, 749, year).altitude).toBeCloseTo(90 - 13.8 - 23.44, 0);
   });
 
   it("has a city for every time zone, whose clock shows the same or an hour more or less", () => {

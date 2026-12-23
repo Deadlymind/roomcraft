@@ -70,8 +70,8 @@ Plant 12 334 45 45 90 0 #507a5c`;
 const linesOf = ({ shell, layouts: [items] }: Doc): string =>
   [[shell.w, shell.d, shell.floor, shell.wall], ...items.map((one) => [one.kind, one.x, one.y, one.w, one.d, one.h, one.angle, one.color])].map((line) => line.join(" ")).join("\n");
 
-/** What somebody has made in the classic design in this tab, as its own text, or null when there is nothing. */
-export function classicRoom(): string | null {
+/** What somebody has made in the classic design in this tab, letter by letter, or null when there is nothing. */
+function classicText(): string | null {
   try {
     const text = window.sessionStorage.getItem(classicDraft);
     return text && linesOf(parseRoom(text).doc) !== classicStart ? text : null;
@@ -80,9 +80,19 @@ export function classicRoom(): string | null {
   }
 }
 
+/** Every part of a file under the same name in the same place. */
+const inOrder = (_: string, value: unknown): unknown =>
+  value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
+
+/** The same with its parts in a fixed order. After a reload the classic design writes them in another one, and that is no news. */
+export function classicRoom(): string | null {
+  const text = classicText();
+  return text === null ? null : JSON.stringify(JSON.parse(text), inOrder);
+}
+
 /** The same for a list of rooms. */
 export function classicKept(): Kept[] {
-  const text = classicRoom();
+  const text = classicText();
   return text === null ? [] : [{ id: classicDraft, at: 0, saved: parseRoom(text) }];
 }
 
@@ -90,7 +100,7 @@ export function classicKept(): Kept[] {
 export async function clearRooms(): Promise<() => Promise<void>> {
   const names = [draftKey, otherTab, key];
   const before = await Promise.all(names.map(async (name) => [name, await readKey(name)] as const));
-  const classic = classicRoom();
+  const classic = classicText();
   await removeKeys(names);
   if (classic !== null) window.sessionStorage.removeItem(classicDraft);
   return async () => {

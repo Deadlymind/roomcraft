@@ -14,7 +14,7 @@ import { patchesOf, sunAt } from "@/room/sun";
 import { shellColors } from "@/scene/painter";
 import { adopt } from "@/settings";
 import { glb } from "./glb";
-import { hex, planSheet, positions } from "./sheet";
+import { hex, listColumns, planSheet, positions, table } from "./sheet";
 
 const doc = sample("Kitchen");
 const plan = planOf(doc);
@@ -72,17 +72,64 @@ describe("the drawing on paper", () => {
     expect(space.w - w * cm).toBeGreaterThan(224);
   });
 
-  it.each(sampleNames)("fits a sheet of US Letter in feet and inches: %s", (name) => {
+  it.each([
+    ["Lounge", 48],
+    ["Kitchen", 48],
+    ["Bedroom", 32],
+    ["Bathroom", 32],
+    ["Office", 32],
+    ["Empty", 32],
+  ] as const)("fits a sheet of US Letter in feet and inches, with the list of its pieces: %s at 1:%i", (name, wanted) => {
     adopt({ unit: "in" });
     // Letter is 792 × 612 points; less the margins and the title block.
     const space = { w: 724, h: 470 };
     const room = planOf(sample(name, undefined, name, imperial));
     const draw = (unit: number) => planSheet(room, { unit, numbers: true }).box;
-    const cm = pointsPerCm(scaleFor(draw, space, rulers.in));
+    const listed = (drawn: { w: number; h: number }) => listColumns(space, drawn, listOf(room.items).length).length > 0;
+    const scale = scaleFor(draw, space, rulers.in, listed);
+    expect(scale).toBe(wanted);
+    const cm = pointsPerCm(scale);
     const { w, d } = draw(1 / cm);
     expect(w * cm).toBeLessThanOrEqual(space.w);
     expect(d * cm).toBeLessThanOrEqual(space.h);
-    expect(space.w - w * cm).toBeGreaterThan(200);
+    expect(listed({ w: w * cm, h: d * cm })).toBe(true);
+  });
+
+  it("makes the plan at most a third smaller for the sake of the list", () => {
+    const plan = () => ({ w: 1000, d: 600 });
+    // 1000 cm are 567 points at 1:50, and 378 at 1:75.
+    const space = { w: 600, h: 400 };
+    expect(scaleFor(plan, space)).toBe(50);
+    expect(scaleFor(plan, space, rulers.cm, ({ w }) => w < 400)).toBe(75);
+    expect(scaleFor(plan, space, rulers.cm, ({ w }) => w < 300)).toBe(50);
+  });
+
+  it("puts the list of pieces beside the plan, below it, or on a page of its own", () => {
+    const space = { w: 724, h: 470 };
+    expect(listColumns(space, { w: 400, h: 460 }, 9)).toEqual([{ from: 424, down: 0, w: 300, lines: 31 }]);
+    expect(listColumns(space, { w: 500, h: 460 }, 9)).toEqual([{ from: 524, down: 0, w: 200, lines: 31 }]);
+    // 470 less 330 for the drawing, 24 for the distance and 14 for the head are 102 points: seven lines of 14.5.
+    expect(listColumns(space, { w: 501, h: 330 }, 7)).toEqual([{ from: 0, down: 354, w: 300, lines: 7 }]);
+    expect(listColumns(space, { w: 501, h: 330 }, 9)).toEqual([
+      { from: 0, down: 354, w: 300, lines: 5 },
+      { from: 324, down: 354, w: 300, lines: 5 },
+    ]);
+    expect(listColumns(space, { w: 501, h: 330 }, 21).map((one) => [Math.round(one.from), Math.round(one.w), one.lines])).toEqual([
+      [0, 225, 7],
+      [249, 225, 7],
+      [499, 225, 7],
+    ]);
+    expect(listColumns(space, { w: 501, h: 330 }, 22)).toEqual([]);
+    expect(listColumns(space, { w: 501, h: 430 }, 1)).toEqual([]);
+    // An empty room says so as well.
+    expect(listColumns(space, { w: 501, h: 330 }, 0)).toEqual([{ from: 0, down: 354, w: 300, lines: 1 }]);
+    for (const w of [300, 520, 700])
+      for (const h of [100, 250, 400])
+        for (const count of [1, 8, 15, 60])
+          for (const one of listColumns(space, { w, h }, count)) {
+            expect(one.from + one.w).toBeLessThanOrEqual(space.w + 0.01);
+            expect(one.down + table.head + one.lines * table.line).toBeLessThanOrEqual(space.h);
+          }
   });
 
   it("has no two numbers in one place, and none on a wall or outside of its frame", () => {

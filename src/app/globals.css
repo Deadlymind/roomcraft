@@ -296,8 +296,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 /* The workspace needs the height more than the pages do. */
 .head.slim {
+  --head: 60px;
   --pad: 16px;
-  min-height: 60px;
   border-block-end-width: 6px;
 }
 .head .mark {
@@ -459,6 +459,23 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
   .head .mark {
     gap: 8px;
+  }
+}
+/* In other languages the names of the pages are longer than in English. The menu takes them before one of them is cut in two. */
+@media (max-width: 1100px) {
+  html:is([lang="it"], [lang="ru"], [lang="uk"], [lang="vi"]) .head > :is(nav:not([popover]), .ld-design) {
+    display: none;
+  }
+  html:is([lang="it"], [lang="ru"], [lang="uk"], [lang="vi"]) .menu-button {
+    display: inline-grid;
+  }
+}
+@media (max-width: 1000px) {
+  html:not([lang="en"]) .head > :is(nav:not([popover]), .ld-design) {
+    display: none;
+  }
+  html:not([lang="en"]) .menu-button {
+    display: inline-grid;
   }
 }
 /* On the narrowest phones the name and its four buttons need the whole row. */

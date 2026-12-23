@@ -14,14 +14,21 @@ export const pointsPerCm = (scale: number): number => (72 / inch) / scale;
 /**
  * The largest scale of a ruler at which a drawing fits a space in points. Letters and the distance of the measures
  * keep their size on paper, so the drawing is made at every scale: `unit` is what one point of the paper covers.
+ * `rest` says whether everything else finds its place beside a drawing of that size. If only that asks for a smaller
+ * scale, the drawing gives way, but not by more than a third.
  */
-export function scaleFor(drawing: (unit: number) => { w: number; d: number }, space: { w: number; h: number }, { scales }: Ruler = rulers.cm): number {
-  const fits = (scale: number): boolean => {
+export function scaleFor(drawing: (unit: number) => { w: number; d: number }, space: { w: number; h: number }, { scales }: Ruler = rulers.cm, rest: (drawn: { w: number; h: number }) => boolean = () => true): number {
+  const sizeAt = (scale: number) => {
     const cm = pointsPerCm(scale);
     const { w, d } = drawing(1 / cm);
-    return w * cm <= space.w && d * cm <= space.h;
+    return { w: w * cm, h: d * cm };
   };
-  return scales.find(fits) ?? scales[scales.length - 1];
+  const fits = (scale: number): boolean => {
+    const { w, h } = sizeAt(scale);
+    return w <= space.w && h <= space.h;
+  };
+  const largest = scales.find(fits) ?? scales[scales.length - 1];
+  return scales.find((scale) => scale >= largest && scale <= largest * 1.5 && rest(sizeAt(scale))) ?? largest;
 }
 
 /** A round length for a scale bar that takes about a quarter of the drawing. */
