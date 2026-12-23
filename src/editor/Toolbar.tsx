@@ -106,6 +106,8 @@ type Props = { room: RoomState; files: Files; comparing: boolean; onCompare: (on
 export function Toolbar({ room, files, comparing, onCompare, onRooms }: Props) {
   useLocale();
   const { doc, edit, history } = room;
+  // A room from the classic design has no name. Then the words that ask for one need the room.
+  const ask = t("Name of the room");
   return (
     <div className="bar">
       <h1 className="unseen">Room editor</h1>
@@ -113,9 +115,9 @@ export function Toolbar({ room, files, comparing, onCompare, onRooms }: Props) {
         type="text"
         className="bar-title"
         value={doc.title}
-        style={{ inlineSize: `calc(${Math.min(26, Math.max(7, doc.title.length)) * 0.56}em + 26px)` }}
-        placeholder={t("Name of the room")}
-        aria-label={t("Name of the room")}
+        style={{ inlineSize: `calc(${Math.min(26, Math.max(7, (doc.title || ask).length)) * 0.56}em + 26px)` }}
+        placeholder={ask}
+        aria-label={ask}
         maxLength={limits.title}
         onChange={(event) => {
           const title = event.currentTarget.value;

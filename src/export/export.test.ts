@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { labelOf, labelSize } from "@/drawing/labels";
 import { numbered, stacked } from "@/drawing/names";
 import { sizes } from "@/drawing/units";
+import { detailsOf } from "@/drawing/symbols";
 import { measure, stepAside, widthOf } from "@/drawing/walls";
 import { meets } from "@/room/geometry";
 import { listOf } from "@/room/list";
@@ -247,6 +248,29 @@ describe("names on the plan", () => {
     expect(labelOf("Wardrobe", { ...desk, w: 30, d: 150 }, [], 12, 5)).toMatchObject({ x: 15, y: 75, turn: -90 });
     expect(labelOf("Wardrobe", { ...desk, w: 60, d: 150 }, [], 12, 5)).toMatchObject({ x: 30, y: 75, turn: 0 });
     expect(labelOf("Desk", desk, [piece("Hanging lamp", 4, 0, 0, 0, { w: 160, d: 80 })], 12, 5)).not.toBeNull();
+  });
+
+  it("keep off the sink and the hob, whichever way the kitchen units stand", () => {
+    for (const angle of [0, 90, 180, 270]) {
+      const units = piece("Kitchen", 1, 40, 20, angle, { w: 300 });
+      // The sink is in the second unit from the left, the hob in the last one, both seen from the front.
+      const [sink, hob] = [
+        { x: 67.2, y: 13.2, w: 45.6, d: 31.2 },
+        { x: 243, y: 9.6, w: 54, d: 40.8 },
+      ];
+      expect(detailsOf("Kitchen", 300, 60, 90).map(({ x, y, w, d }) => [x, y, w, d].map((one) => Math.round(one * 10) / 10))).toEqual(expect.arrayContaining([sink, hob].map(({ x, y, w, d }) => [x, y, w, d])));
+      const label = labelOf("1 Kitchen units", units, [], 15, 9);
+      expect(label).not.toBeNull();
+      if (!label) return;
+      // From the left end of the units to the middle of the name, seen from the front
+      const middle = { 0: label.x - 40, 90: label.y - 20, 180: 340 - label.x, 270: 320 - label.y }[angle] ?? 0;
+      const half = (15 * 0.56 * label.size) / 2;
+      expect(middle - half).toBeGreaterThanOrEqual(sink.x + sink.w - 0.1);
+      expect(middle + half).toBeLessThanOrEqual(hob.x + 0.1);
+      expect(label.turn).toBe(angle % 180 ? -90 : 0);
+    }
+    // Without room beside them the name stands in the middle as before.
+    expect(labelOf("Kitchen units", piece("Kitchen", 1, 0, 0), [], 15, 14)).toMatchObject({ x: 100, y: 30, size: 15 });
   });
 
   it("never lie under another piece in the rooms to start with", () => {

@@ -999,6 +999,19 @@ test.describe("work from the classic design", () => {
     await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [draft, text]);
     await openEditor(page);
     await expect(planOf(page, "500 × 380 cm")).toBeAttached();
+    // It has no name, and the words that ask for one are not cut off.
+    const name = page.getByRole("textbox", { name: "Name of the room" });
+    await expect(name).toHaveValue("");
+    const { room, need } = await name.evaluate((field: HTMLInputElement) => {
+      const words = Object.assign(document.createElement("span"), { textContent: field.placeholder });
+      words.style.cssText = `position: absolute; white-space: nowrap; font: ${getComputedStyle(field).font}`;
+      document.body.append(words);
+      const need = words.getBoundingClientRect().width;
+      words.remove();
+      const { paddingLeft, paddingRight } = getComputedStyle(field);
+      return { room: field.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight), need };
+    });
+    expect(room).toBeGreaterThanOrEqual(need);
     await expect(inRoom(page, 1)).toHaveAccessibleName(/^Bed, 160 × 200 cm/);
     await inRoom(page, 1).focus();
     await number(page, "To the left wall").fill("60");
@@ -1090,6 +1103,22 @@ for (const [name, width, height] of [
     await expect(panel(page).getByRole("combobox", { name: "Wall" })).toBeVisible();
     expect(await beyond(), "a door").toBeLessThan(2);
   });
+
+test("on a slow computer the first picture is sharp before those further down are painted", async ({ page }) => {
+  // How sharp the large picture is, in percent, whenever another one has been painted
+  await page.addInitScript(() => {
+    const sharp: number[] = [];
+    Object.assign(window, { sharp });
+    new MutationObserver((all) => {
+      const first = document.querySelector<HTMLCanvasElement>(".hero-stage canvas");
+      for (const { target } of all) if (first && target !== first) sharp.push(Math.round((100 * first.width) / (first.clientWidth * Math.min(2, window.devicePixelRatio))));
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-painted"] });
+  });
+  await page.goto("/");
+  const seen = () => page.evaluate(() => (window as unknown as { sharp: number[] }).sharp);
+  await expect.poll(async () => (await seen()).length, { timeout: 40_000 }).toBeGreaterThanOrEqual(5);
+  expect(Math.min(...(await seen()))).toBeGreaterThanOrEqual(99);
+});
 
 test("no name in the header is cut in two, in any language", async ({ page }) => {
   await page.goto("/faq/");

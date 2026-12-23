@@ -43,8 +43,10 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
     return;
   }
   lastPaint.set(canvas, performance.now());
-  if (moving && quality < 1) rough.set(canvas, picture);
-  else rough.delete(canvas);
+  if (moving && quality < 1) {
+    rough.set(canvas, picture);
+    sharpen();
+  } else rough.delete(canvas);
   // When the next frame is late, the picture was too large for this device. When it is very late, much too large.
   if (moving)
     requestAnimationFrame(() => {
@@ -52,6 +54,20 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
       quality = cost > 40 ? Math.max(0.45, quality * (cost > 150 ? 0.5 : 0.85)) : Math.min(1, quality * 1.04);
     });
   canvas.dataset.painted = String(Number(canvas.dataset.painted ?? 0) + 1);
+}
+
+/** Paints what is rough once more, as soon as nothing has moved for a moment. */
+function sharpen(): void {
+  clearTimeout(polish);
+  polish = setTimeout(() => {
+    for (const [canvas, picture] of rough) {
+      if (pending.has(canvas)) continue;
+      still.add(canvas);
+      pending.set(canvas, picture);
+    }
+    rough.clear();
+    ask();
+  }, 180);
 }
 
 async function flush(): Promise<void> {
@@ -67,26 +83,15 @@ async function flush(): Promise<void> {
       paint(brush, canvas, picture);
     }
   }
-  // Pictures outside the window wait until nothing moves in it, and then come one at a time.
-  if (waiting.length && !busy) {
+  // Pictures outside the window wait until nothing moves in it and all of it is sharp, and then come one at a time.
+  const calm = !busy && !rough.size;
+  if (waiting.length && calm) {
     const [next] = waiting;
     const picture = pending.get(next);
     if (picture) paint(brush, next, picture);
   }
   clearTimeout(later);
-  if (waiting.length > (busy ? 0 : 1)) later = setTimeout(ask, busy ? 160 : 0);
-  if (rough.size) {
-    clearTimeout(polish);
-    polish = setTimeout(() => {
-      for (const [canvas, picture] of rough) {
-        if (pending.has(canvas)) continue;
-        still.add(canvas);
-        pending.set(canvas, picture);
-      }
-      rough.clear();
-      ask();
-    }, 180);
-  }
+  if (waiting.length > (calm ? 1 : 0)) later = setTimeout(ask, calm ? 0 : 160);
 }
 
 function ask(): void {

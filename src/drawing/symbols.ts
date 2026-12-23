@@ -1,14 +1,14 @@
 // Pieces as line drawings, made from the same parts as the ones in 3D:
 // from above for the plan, from the front for the catalogue.
 import { catalog, type Kind, roleOf } from "@/room/catalog";
-import { hull, type Point } from "@/room/geometry";
+import { hull, type Point, type Rect } from "@/room/geometry";
 import { partsOf } from "@/scene/furniture";
 import type { Part, Tone } from "@/scene/shapes";
 
 /** A closed shape as an SVG path, with the tone it is filled with. */
-export type Shape = { d: string; tone: Tone };
+export type Shape = { d: string; tone: Tone; bounds: Bounds };
 type Bounds = [left: number, top: number, right: number, bottom: number];
-type Flat = Shape & { bounds: Bounds; level: number };
+type Flat = Shape & { level: number };
 
 const n = (value: number): string => String(Math.round(value * 10) / 10);
 
@@ -121,7 +121,7 @@ const holds = (outer: Bounds, inner: Bounds): boolean => outer[0] <= inner[0] + 
 /** Draws from the farthest to the nearest and leaves out what is covered. */
 function stack(shapes: Flat[], solid: (index: number) => boolean): Shape[] {
   const order = shapes.map((shape, index) => ({ shape, index })).sort((a, b) => a.shape.level - b.shape.level || a.index - b.index);
-  return order.filter(({ shape }, i) => !order.slice(i + 1).some((over) => solid(over.index) && holds(over.shape.bounds, shape.bounds))).map(({ shape: { d, tone } }) => ({ d, tone }));
+  return order.filter(({ shape }, i) => !order.slice(i + 1).some((over) => solid(over.index) && holds(over.shape.bounds, shape.bounds))).map(({ shape: { d, tone, bounds } }) => ({ d, tone, bounds }));
 }
 
 const known = new Map<string, Shape[]>();
@@ -140,12 +140,16 @@ const lowest = (part: Part): number => (part.form === "box" ? part.z : part.form
 /** A piece from above, back edge at the top, in centimetres from its upper left corner. */
 export function planSymbol(kind: Kind, w: number, d: number, h: number): Shape[] {
   return remember(`plan ${kind} ${w} ${d} ${h}`, () => {
-    if (kind === "Hanging lamp") return [{ d: ellipse(w / 2, d / 2, w / 2, d / 2), tone: "glow" }];
+    if (kind === "Hanging lamp") return [{ d: ellipse(w / 2, d / 2, w / 2, d / 2), tone: "glow", bounds: [0, 0, w, d] }];
     // What lies on a table would only be in the way of its name.
     const parts = partsOf(kind, w, d, h).filter((part) => roleOf(kind) !== "table" || lowest(part) < h - 0.01);
     return stack(parts.map(fromAbove), (index) => covers(parts[index]));
   });
 }
+
+/** What a name would be hard to read on: a sink, a hob, the drain of a shower. From the same corner as the symbol. */
+export const detailsOf = (kind: Kind, w: number, d: number, h: number): Rect[] =>
+  planSymbol(kind, w, d, h).flatMap(({ tone, bounds: [x, y, right, bottom] }) => ((tone === "dark" || tone === "metal") && Math.min(right - x, bottom - y) > 10 ? [{ x, y, w: right - x, d: bottom - y }] : []));
 
 /** A piece from the front, standing on the lower edge of a box of its width and height. */
 export function frontSymbol(kind: Kind, w = catalog[kind].size[0], d = catalog[kind].size[1], h = catalog[kind].size[2]): Shape[] {
