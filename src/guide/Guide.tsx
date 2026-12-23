@@ -35,7 +35,7 @@ function Ways() {
         <p data-user-content="">{t("Red marks a way that is narrower than {clear}. This wardrobe is too deep for the place beside the bed. Make it shallower until the mark is gone.", { clear: about(60, 24) })}</p>
         <div className="step-try">
           <label htmlFor="depth">Depth of the wardrobe</label>
-          <input id="depth" type="range" min={Math.ceil(45 / step)} max={Math.floor(95 / step)} value={Math.round(depth / step)} onChange={(event) => setDepth(Number(event.currentTarget.value) * step)} aria-valuetext={pieceSize(depth)} />
+          <input id="depth" type="range" min={Math.ceil(45 / step)} max={Math.floor(95 / step)} value={Math.round(depth / step)} onChange={(event) => setDepth(Number(event.currentTarget.value) * step)} aria-valuetext={pieceSize(depth)} data-user-content="" />
           <output data-value="" htmlFor="depth">
             {pieceSize(depth)}
           </output>

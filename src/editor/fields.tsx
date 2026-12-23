@@ -1,7 +1,7 @@
 "use client";
 // The controls of the inspector.
 import { useEffect, useId, useRef, useState } from "react";
-import { digital, fieldText, length, pieceSize, readLength, readTime } from "@/drawing/units";
+import { digital, fieldText, length, pieceSize, readLength, readTime, unitMark } from "@/drawing/units";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { nameOfColor } from "@/room/colors";
@@ -103,7 +103,7 @@ export function LengthField({ label, value, min, max, long = false, quiet = fals
       <label htmlFor={id} className={quiet ? "unseen" : undefined}>
         {label}
       </label>
-      <span className={feet ? "number-box signed" : "number-box"}>
+      <span className={feet ? "number-box signed" : "number-box"} data-user-content="">
         <input
           id={id}
           type="text"
@@ -145,7 +145,7 @@ export function LengthField({ label, value, min, max, long = false, quiet = fals
           }}
           onBlur={leave}
         />
-        {!feet && <i aria-hidden="true">cm</i>}
+        {!feet && <i aria-hidden="true">{unitMark()}</i>}
       </span>
     </div>
   );
@@ -167,6 +167,7 @@ export function LengthSlider({ label, value, min, max, onChange }: Range) {
         value={Math.round(value / line)}
         onChange={(event) => onChange(tidy(Number(event.currentTarget.value) * line))}
         aria-valuetext={length(value)}
+        data-user-content=""
       />
       <LengthField label={label} value={value} min={min} max={max} long quiet onChange={onChange} />
     </div>

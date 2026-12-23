@@ -45,6 +45,11 @@ export const length = (cm: number): string => (inFeet() ? apart(asFeet(cm)) : pi
 export const mark = (cm: number): string => (inFeet() ? length(cm) : plain(cm));
 /** For fields that people type into, where the unit stands beside the number. Pieces are measured in inches, rooms in feet and inches. */
 export const fieldText = (cm: number, long: boolean): string => (inFeet() ? (long ? asFeet(cm) : asInches(cm)) : plain(cm));
+/** The unit beside the number in such a field: "cm", or what the language of the page calls it, where that is as short. */
+export const unitMark = (): string => {
+  const own = t("{size} cm", { size: "" }).trim();
+  return /^[a-zа-я]{2}$/i.test(own) ? own : "cm";
+};
 /** One side of a piece as a number, for programs that calculate with it. */
 export const bare = (cm: number): number => (inFeet() ? inches(cm) : tidy(cm));
 /** Long distances: "7.2 m", or "23' 7½"". */

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setDictionary } from "@/i18n";
 import { inch } from "@/room/measure";
 import { adopt } from "@/settings";
-import { about, area, bare, clock, digital, fieldText, length, mark, pieceSize, readLength, readTime, roomSize, scaleText, sizes, span, way, wayMark } from "./units";
+import { about, area, bare, clock, digital, fieldText, length, mark, pieceSize, readLength, readTime, roomSize, scaleText, sizes, span, unitMark, way, wayMark } from "./units";
 
 afterEach(() => {
   adopt({ unit: "cm" });
@@ -97,6 +97,15 @@ describe("lengths as they are shown", () => {
     expect(sizes(215, 92.5, 80)).toBe("215 × 92.5 × 80");
     expect([length(296), mark(296), span(720), area(316_800)]).toEqual(["296 cm", "296", "7.2 m", "31.7 m²"]);
     expect(bare(187.96)).toBe(187.96);
+  });
+
+  it("have the unit of the language beside them in a field, where it is as short", () => {
+    const marks = { ru: "{size} см", de: "{size} cm", ja: "{size}cm", zh: "{size} 厘米", ur: "{size} سینٹی میٹر" };
+    const seen = Object.entries(marks).map(([lang, words]) => {
+      setDictionary(lang, { "{size} cm": words });
+      return unitMark();
+    });
+    expect(seen).toEqual(["см", "cm", "cm", "cm", "cm"]);
   });
 
   it("are inches for furniture, and feet and inches for rooms", () => {
