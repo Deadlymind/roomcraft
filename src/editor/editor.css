@@ -1898,3 +1898,26 @@ html:not([lang="en"]) .frieze-row li button > span:last-child {
     height: 100%;
   }
 }
+
+/* On phones the names of the rooms and of the floors stay whole. */
+@media (max-width: 400px) {
+  html:not([lang="en"]) .room-cards strong {
+    font-size: 17.5px;
+  }
+  html:not([lang="en"]) .swatches label > span {
+    gap: 6px;
+    padding-inline: 5px 3px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) .room-cards strong {
+    font-size: 15px;
+  }
+  html:not([lang="en"]) .swatches label > span {
+    font-size: 14px;
+  }
+  html:not([lang="en"]) .swatches svg {
+    width: 32px;
+  }
+}
