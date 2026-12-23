@@ -619,7 +619,7 @@
 /* "Waschmaschine" is a little wider than its place and gets a hyphen there, or stands out by a letter. */
 html:not([lang="en"]) .frieze-row li button > span:last-child {
   overflow-wrap: normal;
-  hyphens: auto;
+  hyphens: manual;
 }
 .frieze-stand {
   display: flex;
