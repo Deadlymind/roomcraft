@@ -1899,6 +1899,17 @@ html:not([lang="en"]) .frieze-row li button > span:last-child {
   }
 }
 
+/* Beside the plan the names of the floors have half a panel each. */
+@media (min-width: 861px) {
+  html:not([lang="en"]) .swatches label > span {
+    gap: 7px;
+    padding-inline: 7px 4px;
+    font-size: 15px;
+  }
+  html:not([lang="en"]) .swatches svg {
+    width: 36px;
+  }
+}
 /* On phones the names of the rooms and of the floors stay whole. */
 @media (max-width: 400px) {
   html:not([lang="en"]) .room-cards strong {

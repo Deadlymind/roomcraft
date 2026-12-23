@@ -75,6 +75,26 @@ function measure(): Seen {
       }
     }
   }
+  // Running text may part a word of ten letters at a syllable, but only visitors' browsers know where. A shorter word is torn
+  // when its column is narrower than the word, and so is any word where the page does not allow syllables.
+  const running = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text = running.nextNode() as Text | null; text; text = running.nextNode() as Text | null) {
+    const holder = text.parentElement as Element;
+    if (!text.data.trim() || holder.closest("script, style, noscript, svg, code, pre, kbd, textarea, [contenteditable], [data-user-content], [translate=no], .sr-only, .ld-lang")) continue;
+    if ((holder.closest(parts) && !holder.closest("p")) || holder.getBoundingClientRect().width < 3 || !holder.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const canPart = getComputedStyle(holder).hyphens === "auto";
+    for (const token of text.data.matchAll(/\S+/gu)) {
+      const word = token[0].replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+      if (!/^[\p{L}\p{M}]{3,40}$/u.test(word) || (canPart && word.length > 9)) continue;
+      const range = document.createRange();
+      // Only the letters: a line may well end after the hyphen of "UTF-8".
+      const from = token.index + token[0].indexOf(word);
+      range.setStart(text, from);
+      range.setEnd(text, from + word.length);
+      const rows = [...range.getClientRects()].filter((r) => r.width > 0);
+      if (rows.length > 1 && rows[0].height >= 6 && rows[rows.length - 1].top - rows[0].top > rows[0].height * 0.4) torn.push(word);
+    }
+  }
   // A comma or a full stop at the start of a line belongs to the line before it.
   const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let text = all.nextNode() as Text | null; text; text = all.nextNode() as Text | null) {
