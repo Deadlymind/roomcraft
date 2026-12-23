@@ -109,7 +109,13 @@ export function Hero({ doc, time, setTime, hold, chosen, touched }: Props) {
 
   const words = useRef<HTMLDivElement>(null);
   useBrowserLayoutEffect(() => {
-    if (words.current) letter(words.current, place);
+    const block = words.current;
+    if (!block) return;
+    letter(block, place);
+    // Lines of the headline that would touch are moved apart, see kit/whole.ts. The words are taller then, and are fitted again.
+    const moved = new MutationObserver(() => letter(block, place));
+    moved.observe(block, { subtree: true, attributeFilter: ["data-whole-line"] });
+    return () => moved.disconnect();
   }, [place, locale]);
 
   const state = useMemo(() => ({ doc, time: Math.round(time) }), [doc, time]);

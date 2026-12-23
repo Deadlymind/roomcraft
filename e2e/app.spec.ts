@@ -1317,7 +1317,17 @@ for (const [lang, width, height, least] of [
     await page.goto(`/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
     await settle(page);
-    const [words, sofa] = [await page.locator(".hero-words").boundingBox(), await page.locator('.hero-stage [data-piece="item 2"]').boundingBox()];
-    expect(words && sofa && words.y + words.height <= sofa.y + 2, "above the sofa").toBe(true);
-    expect(await page.locator(".hero-words h1").evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), "still a headline").toBeGreaterThan(least);
+    const above = async () => {
+      const [words, sofa] = [await page.locator(".hero-words").boundingBox(), await page.locator('.hero-stage [data-piece="item 2"]').boundingBox()];
+      return Boolean(words && sofa && words.y + words.height <= sofa.y + 2);
+    };
+    expect(await above(), "above the sofa").toBe(true);
+    const headline = page.locator(".hero-words h1");
+    expect(await headline.evaluate((one) => Number.parseFloat(getComputedStyle(one).fontSize)), "still a headline").toBeGreaterThan(least);
+    // Lines that would touch are moved apart later, which makes the words taller.
+    await headline.evaluate((one) => {
+      one.style.setProperty("--whole-line", "1.7");
+      one.dataset.wholeLine = "";
+    });
+    await expect.poll(above, { message: "above the sofa, with more air between the lines" }).toBe(true);
   });
