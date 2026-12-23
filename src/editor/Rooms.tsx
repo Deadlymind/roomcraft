@@ -24,7 +24,15 @@ function Thumbnail({ doc }: { doc: Doc }) {
   );
 }
 
-const about = (doc: Doc): string => `${roomSize(doc.shell.w, doc.shell.d)}, ${plural(doc.layouts[doc.active].length, "{count} piece", "{count} pieces")}`;
+/** Its size and how much is in it. On a narrow card the line breaks between the two. */
+function Facts({ doc }: { doc: Doc }) {
+  useLocale();
+  return (
+    <span className="room-facts" data-user-content="">
+      <span>{roomSize(doc.shell.w, doc.shell.d)},</span> <span>{plural(doc.layouts[doc.active].length, "{count} piece", "{count} pieces")}</span>
+    </span>
+  );
+}
 
 /** A room on this device, with a button to take it away. */
 function KeptRoom({ one: { at, saved }, onOpen, onRemove }: { one: Kept; onOpen: (saved: Saved) => void; onRemove: () => void }) {
@@ -44,9 +52,9 @@ function KeptRoom({ one: { at, saved }, onOpen, onRemove }: { one: Kept; onOpen:
   );
 }
 
-type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; current: Saved };
+type Props = { open: boolean; onClose: () => void; onStart: (name: SampleName) => void; onOpen: (saved: Saved) => void; onFile: () => void; current: Saved; /** This browser stores nothing. */ refused: boolean };
 
-function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "open">) {
+function Contents({ onClose, onStart, onOpen, onFile, current, refused }: Omit<Props, "open">) {
   useLocale();
   const [kept, setKept] = useState<Kept[] | null>(null);
   const load = () =>
@@ -93,7 +101,7 @@ function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "op
               <button type="button" onClick={() => onStart(name)}>
                 <Thumbnail doc={doc} />
                 <strong>{t(name)}</strong>
-                <span data-user-content="">{about(doc)}</span>
+                <Facts doc={doc} />
               </button>
             </li>
           ))}
@@ -110,7 +118,11 @@ function Contents({ onClose, onStart, onOpen, onFile, current }: Omit<Props, "op
             <span>Open a room file</span>
           </button>
         </div>
-        {kept && !kept.length && <p>No other rooms yet. When you open another room, the one you were working on is kept here.</p>}
+        {refused ? (
+          <p>This browser doesn’t allow storing anything here. Download the room file instead.</p>
+        ) : (
+          kept && !kept.length && <p>No other rooms yet. When you open another room, the one you were working on is kept here.</p>
+        )}
         {kept && kept.length > 0 && (
           <ul className="room-cards">
             {kept.map((one) => (

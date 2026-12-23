@@ -749,6 +749,24 @@ test.describe("when something goes wrong", () => {
     await expect(nameOf(page)).toHaveValue("Lounge");
   });
 
+  test("a browser that keeps nothing says so, and everything else works", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.addInitScript(() => {
+      const refuse = () => {
+        throw new DOMException("Refused", "SecurityError");
+      };
+      for (const name of ["localStorage", "sessionStorage", "indexedDB"]) Object.defineProperty(window, name, { configurable: true, get: refuse });
+    });
+    await openEditor(page);
+    await expect(panel(page).getByText("This browser doesn’t keep drafts. Download the room file before you leave.")).toBeVisible();
+    await page.getByRole("button", { name: "Rooms", exact: true }).click();
+    const rooms = page.getByRole("dialog", { name: "Rooms" });
+    await expect(rooms.getByText("This browser doesn’t allow storing anything here.")).toBeVisible();
+    await expect(rooms.getByText("No other rooms yet.")).toHaveCount(0);
+    await rooms.getByRole("button", { name: /Office/ }).click();
+    await expect(nameOf(page)).toHaveValue("Office");
+  });
+
   test("the room is painted again after the graphics card was reset", async ({ page }) => {
     await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;

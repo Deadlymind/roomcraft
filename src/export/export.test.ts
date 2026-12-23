@@ -300,6 +300,28 @@ describe("names on the plan", () => {
     expect(labelOf("Kitchen units", piece("Kitchen", 1, 0, 0), [], 15, 14)).toMatchObject({ x: 100, y: 30, size: 15 });
   });
 
+  it("keep off taps, the drain and the keys of a piano", () => {
+    for (const kind of ["Piano", "Washbasin", "Toilet", "Shower", "Bath"] as const) {
+      const one = piece(kind, 1, 0, 0);
+      const label = labelOf(kind, one, [], 15, 6, true);
+      const [long, high] = [kind.length * 0.56 * (label?.size ?? 0), 1.2 * (label?.size ?? 0)];
+      const [x, y] = [label?.x ?? 0, label?.y ?? 0];
+      const spot = label?.turn ? { x: x - high / 2, y: y - long / 2, w: high, d: long } : { x: x - long / 2, y: y - high / 2, w: long, d: high };
+      const details = detailsOf(kind, one.w, one.d, one.h);
+      expect(details.length, kind).toBeGreaterThan(0);
+      expect(label && details.filter((detail) => meets(detail, spot)), kind).toEqual([]);
+    }
+    // The foot of a lamp is under its shade, so the number may stand in the middle.
+    expect(detailsOf("Floor lamp", 42, 42, 155)).toEqual([]);
+  });
+
+  it("give way to a number alone on paper, where they would cross a sink", () => {
+    const room = { ...planOf(sample("Empty")), openings: [], items: [piece("Kitchen", 1, 100, 100)] };
+    const written = (numbers: boolean) => planSheet(room, { unit: 1.76, numbers }).marks.flatMap((one) => (one.type === "text" && one.x > 100 && one.x < 300 && one.y > 100 && one.y < 160 ? [one.text] : []));
+    expect(written(true)).toEqual(["1"]);
+    expect(written(false)).toEqual(["Kitchen units"]);
+  });
+
   it("never lie under another piece in the rooms to start with", () => {
     for (const name of sampleNames) {
       const pile = stacked(planOf(sample(name)).items);

@@ -1382,7 +1382,9 @@
 .room-cards li > button > span:last-child {
   color: var(--muted);
   font-size: 16px;
-  text-wrap: balance;
+}
+.room-facts > span {
+  display: inline-block;
 }
 .room-thumb {
   display: grid;

@@ -147,9 +147,18 @@ export function planSymbol(kind: Kind, w: number, d: number, h: number): Shape[]
   });
 }
 
-/** What a name would be hard to read on: a sink, a hob, the drain of a shower. From the same corner as the symbol. */
-export const detailsOf = (kind: Kind, w: number, d: number, h: number): Rect[] =>
-  planSymbol(kind, w, d, h).flatMap(({ tone, bounds: [x, y, right, bottom] }) => ((tone === "dark" || tone === "metal") && Math.min(right - x, bottom - y) > 10 ? [{ x, y, w: right - x, d: bottom - y }] : []));
+/** What a name would be hard to read on: a sink, a hob, a tap, the keys of a piano. From the same corner as the symbol. */
+export function detailsOf(kind: Kind, w: number, d: number, h: number): Rect[] {
+  const shapes = planSymbol(kind, w, d, h);
+  return shapes.flatMap(({ tone, bounds }, index) => {
+    const [x, y, right, bottom] = bounds;
+    const [wide, deep] = [right - x, bottom - y];
+    const busy = tone === "metal" ? Math.max(wide, deep) > 5 : tone === "dark" ? Math.min(wide, deep) > 10 : tone === "white" && kind === "Piano";
+    // The foot of a lamp is not seen under its shade.
+    const hidden = shapes.slice(index + 1).some((over) => over.tone !== "glass" && holds(over.bounds, bounds));
+    return busy && !hidden ? [{ x, y, w: wide, d: deep }] : [];
+  });
+}
 
 /** A piece from the front, standing on the lower edge of a box of its width and height. */
 export function frontSymbol(kind: Kind, w = catalog[kind].size[0], d = catalog[kind].size[1], h = catalog[kind].size[2]): Shape[] {

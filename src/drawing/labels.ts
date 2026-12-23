@@ -35,10 +35,11 @@ function detailsIn(item: Item, own: Rect): Rect[] {
 }
 
 /**
- * Where the name of a piece stands: in its middle, or as near to it as nothing covers it. It keeps off a sink or a hob,
- * with smaller letters if need be, unless there is no room beside them. `above` are the pieces drawn on top. Null when the letters would be smaller than `least` or have no free place.
+ * Where the name of a piece stands: in its middle, or as near to it as nothing covers it. It keeps off a sink, a tap or the keys of a piano,
+ * with smaller letters if need be. Without room beside them it crosses them, or is left out where it has to be `clean`.
+ * `above` are the pieces drawn on top. Null when the letters would be smaller than `least` or have no free place.
  */
-export function labelOf(text: string, item: Item, above: readonly Item[], most: number, least: number): Label | null {
+export function labelOf(text: string, item: Item, above: readonly Item[], most: number, least: number, clean = false): Label | null {
   const own = rectOf(item);
   const over = above.map((one) => ({ hangs: one.kind === "Hanging lamp", rect: rectOf(one) })).filter(({ rect }) => meets(own, rect));
   const flat = { turn: 0, size: Math.min(most, labelSize(text, own.w, own.d)) } as const;
@@ -68,7 +69,7 @@ export function labelOf(text: string, item: Item, above: readonly Item[], most: 
   // Level names are easier to read, so only much larger letters are a reason to turn one.
   for (const { turn, size } of upright.size > flat.size * 1.4 ? [upright, flat] : [flat, upright]) {
     if (size < least) continue;
-    const best = place(turn, size, details) ?? (details.length ? (place(turn, Math.max(least, size * 0.8), details) ?? place(turn, size, [])) : null);
+    const best = place(turn, size, details) ?? (details.length ? (place(turn, Math.max(least, size * 0.8), details) ?? (clean ? null : (place(turn, least, details) ?? place(turn, size, [])))) : null);
     if (best) return best;
   }
   return null;

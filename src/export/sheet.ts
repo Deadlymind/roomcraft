@@ -111,7 +111,8 @@ export function planSheet(plan: Plan, { unit, patches = [], numbers = false }: O
     const above = pile.slice(index + 1);
     const full = number ? `${whole(number)} ${nameOf(item)}` : nameOf(item);
     const plant = item.kind === "Plant";
-    const place = isNamed(item) && !(plant && number) ? labelOf(full, item, above, 9 * unit, 5.4 * unit) : null;
+    // With a list beside the drawing a number alone says enough, so no name has to cross a sink.
+    const place = isNamed(item) && !(plant && number) ? labelOf(full, item, above, 9 * unit, 5.4 * unit, Boolean(number)) : null;
     if (place) {
       write(full, place.x, place.y, place.size, place.turn);
       continue;

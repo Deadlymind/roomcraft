@@ -295,6 +295,7 @@ export function Workspace() {
         }}
         onFile={intake.pick}
         current={{ doc, time }}
+        refused={refused}
       />
     </div>
   );
