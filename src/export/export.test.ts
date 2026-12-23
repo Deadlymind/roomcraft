@@ -3,7 +3,7 @@ import { labelOf, labelSize } from "@/drawing/labels";
 import { numbered, stacked } from "@/drawing/names";
 import { sizes } from "@/drawing/units";
 import { detailsOf } from "@/drawing/symbols";
-import { measure, stepAside, widthOf } from "@/drawing/walls";
+import { apart, measure, stepAside, widthOf } from "@/drawing/walls";
 import { meets } from "@/room/geometry";
 import { listOf } from "@/room/list";
 import { type Grid, imperial, metric } from "@/room/measure";
@@ -12,6 +12,7 @@ import { openingKinds, piece, type Plan, planOf, rectOf, sides } from "@/room/pl
 import { sample, sampleNames } from "@/room/samples";
 import { pointsPerCm, rulers, scaleFor } from "@/room/scale";
 import { patchesOf, sunAt } from "@/room/sun";
+import { walk } from "@/room/walk";
 import { shellColors } from "@/scene/painter";
 import { adopt } from "@/settings";
 import { glb } from "./glb";
@@ -224,6 +225,32 @@ describe("dimension lines", () => {
     expect(stepAside([0, 20, 80, 400], text, 1)).toBe(0);
     // A piece at the wall has no number beside it there.
     expect(stepAside([0, 0, 20, 400], text, 1)).toBe(0);
+  });
+
+  it("of ways that cross don't write one number over the other, and the narrowest keeps its place", () => {
+    for (const name of sampleNames)
+      for (const scale of [0.23, 0.45, 0.7, 1.1]) {
+        const all = walk(planOf(sample(name))).passages.map(({ from, to, width }) => ({ from, to, text: String(Math.round(width)) }));
+        const found = apart(all, 1 / scale);
+        if (all.length) expect(found[0]).toEqual({ away: 1, aside: [0, 0] });
+        // Only on a small plan is there no room for all of them.
+        if (scale > 1) expect(found).not.toContain(null);
+        const ways = all.filter((_, i) => found[i]);
+        const places = found.filter((one) => one !== null);
+        // Every digit as a point of its own: 8 pixels from one to the next, half as high as the letters are large
+        const digits = places.map(({ away, aside }, i) => {
+          const at = measure(ways[i].from, ways[i].to, ways[i].text, 1 / scale, away);
+          if (!at) throw new Error("no line");
+          const angle = (at.turn * Math.PI) / 180;
+          return [...ways[i].text].map((_, k, all) => {
+            const [along, up] = [(k - (all.length - 1) / 2) * (7.8 / scale), 4.7 / scale];
+            return [at.x + aside[0] + along * Math.cos(angle) + up * Math.sin(angle), at.y + aside[1] + along * Math.sin(angle) - up * Math.cos(angle)];
+          });
+        });
+        digits.forEach((a, i) => {
+          for (const b of digits.slice(i + 1)) for (const [x, y] of a) for (const [u, v] of b) expect(Math.hypot(x - u, y - v) * scale, `${name} ${ways[i].text}`).toBeGreaterThan(7.5);
+        });
+      }
   });
 });
 

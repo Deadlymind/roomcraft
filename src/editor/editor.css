@@ -1800,6 +1800,38 @@
     font-size: 15px;
   }
 }
+/* In the contrast themes of a system one sees what is chosen, the colours there are and the day on the sill all the same. */
+@media (forced-colors: active) {
+  .pick input:checked + span,
+  .stage .views input:checked + span,
+  .tool[aria-pressed="true"]:is(*, :hover),
+  .studio .btn[aria-pressed="true"]:is(*, :hover) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .chip,
+  .sill-day::before,
+  .sill-light,
+  .sill-sun,
+  .sill-key i {
+    forced-color-adjust: none;
+  }
+  .chip:has(:checked),
+  .chip.own {
+    outline-color: Highlight;
+  }
+  .chip:has(:focus-visible) {
+    outline-color: CanvasText;
+  }
+  .tabs button {
+    border-block-end-color: Canvas;
+  }
+  .tabs button[aria-selected="true"] {
+    border-block-end-color: Highlight;
+  }
+}
 /*
   The print command of the browser: the name of the room, the large view and the small one below it, on one sheet
   of A4 or Letter. A drawing to scale comes from the PDF.

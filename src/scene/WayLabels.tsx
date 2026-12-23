@@ -4,17 +4,14 @@ import { way } from "@/drawing/units";
 import type { Passage } from "@/room/walk";
 import { useLocale } from "@/use-locale";
 import type { Camera } from "./camera";
-import { labelSpot } from "./outline";
+import { labelSpots } from "./outline";
 
 export function WayLabels({ ways, camera }: { ways: readonly Passage[]; camera: Camera }) {
   useLocale();
-  return ways.map((one) => {
-    const spot = labelSpot(one, camera);
-    if (!spot) return null;
-    return (
-      <span key={one.key} className={one.narrow ? "mark-label" : "mark-label wide"} style={{ left: spot[0], top: spot[1] }} data-user-content="">
-        {way(one.width)}
-      </span>
-    );
-  });
+  const texts = ways.map((one) => ({ way: one, text: way(one.width) }));
+  return labelSpots(texts, camera).map(({ way: one, text, spot }) => (
+    <span key={one.key} className={one.narrow ? "mark-label" : "mark-label wide"} style={{ left: spot[0], top: spot[1] }} data-user-content="">
+      {text}
+    </span>
+  ));
 }

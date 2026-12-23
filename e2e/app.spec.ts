@@ -426,6 +426,21 @@ test.describe("in the editor", () => {
     await expect(page.locator(".tape")).not.toContainText("298 cm");
   });
 
+  test("no width of a way covers another one", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await openEditor(page, "/editor/#start=Kitchen");
+    await stage(page).getByRole("button", { name: /^Walkways/ }).click();
+    const signs = page.locator(".stage .mark-label");
+    await expect(signs.first()).toBeVisible();
+    expect(new Set(await signs.allTextContents())).toEqual(new Set(["64 cm", "96 cm", "102 cm", "106 cm", "120 cm"]));
+    const covered = await signs.evaluateAll((all) => {
+      const boxes = all.map((one) => ({ text: one.textContent, box: one.getBoundingClientRect() }));
+      return boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap((b) => (a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom ? [`${a.text} and ${b.text}`] : [])));
+    });
+    expect(covered).toEqual([]);
+    await snap(page, "app-ways");
+  });
+
   test("one can walk through the room", async ({ page }) => {
     await page.setViewportSize(sizes.desktop);
     await openEditor(page, "/editor/#start=Kitchen");
@@ -1151,6 +1166,20 @@ test("the print command of the browser brings the room and its plan onto one she
   await expect(page.locator(".second .plan")).toBeVisible();
   await expect(page.locator(".bar-title")).toHaveValue("Lounge");
   for (const control of [".skip", ".head nav", ".stage-tools", ".sill", ".frieze", ".panel", ".foot"]) await expect(page.locator(control).first()).toBeHidden();
+});
+
+test("in a contrast theme of the system one sees what is chosen and which colours there are", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openEditor(page);
+  const behind = (all: Locator) => all.evaluateAll((list) => list.map((one) => getComputedStyle(one).backgroundColor));
+  const [chosen, ...others] = await behind(page.locator(".views label > span"));
+  expect(others).toHaveLength(2);
+  expect(others).not.toContain(chosen);
+  // Nine colours and one of your own
+  expect(new Set(await behind(page.locator(".panel .chip"))).size).toBeGreaterThan(8);
+  const [light, sun] = await behind(page.locator(".sill-light, .sill-sun"));
+  expect(light).not.toBe(sun);
+  await snap(page, "app-contrast");
 });
 
 test("on a slow computer the first picture is sharp before those further down are painted", async ({ page }) => {

@@ -31,8 +31,10 @@ export function outlineOf(item: Item, camera: Camera, room: number): Point[] {
   return hull(points);
 }
 
+type Way = Pick<Passage, "from" | "to" | "area" | "narrow">;
+
 /** Where the width of a way is written: in its middle, or below its red mark, which has to stay in sight. */
-export function labelSpot({ from, to, area, narrow }: Pick<Passage, "from" | "to" | "area" | "narrow">, camera: Camera): Point | null {
+export function labelSpot({ from, to, area, narrow }: Way, camera: Camera): Point | null {
   const [a, b] = [from, to].map((end) => project(camera, [...end, 3]));
   let [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   if (a[2] < 5 || b[2] < 5 || x < 0 || y < 0 || x > camera.width || y > camera.height) return null;
@@ -46,6 +48,37 @@ export function labelSpot({ from, to, area, narrow }: Pick<Passage, "from" | "to
     y = (p[1] + q[1]) / 2 + 16 + Math.min(16, slope * 28);
   }
   return [clamp(x, 40, camera.width - 40), clamp(y, 16, camera.height - 16)];
+}
+
+/** What a width takes up on the screen. The letters are counted generously, because every language has its own. */
+const lineHeight = 29;
+const lineWidth = (text: string): number => text.length * 10 + 14;
+
+/**
+ * Where all widths are written. Ways cross each other, and then their middles lie close together. The narrowest one is what
+ * people look for, so it keeps its place. A wider one moves along its way or by one line, and where that doesn't help either
+ * it is left to the plan.
+ */
+export function labelSpots<T extends Way & { width: number }>(ways: readonly { way: T; text: string }[], camera: Camera): { way: T; text: string; spot: Point }[] {
+  const placed: { way: T; text: string; spot: Point }[] = [];
+  const over = (text: string, [x, y]: Point) => placed.filter((one) => Math.abs(one.spot[0] - x) < (lineWidth(one.text) + lineWidth(text)) / 2 && Math.abs(one.spot[1] - y) < lineHeight);
+  for (const { way, text } of [...ways].sort((a, b) => a.way.width - b.way.width)) {
+    const own = labelSpot(way, camera);
+    if (!own) continue;
+    const covers = over(text, own);
+    if (!covers.length) {
+      placed.push({ way, text, spot: own });
+      continue;
+    }
+    // The same number stands there already.
+    if (covers.some((one) => one.text === text)) continue;
+    const [a, b] = [way.from, way.to].map((end) => project(camera, [...end, 3]));
+    const along = way.narrow ? [] : [-0.2, 0.2].map((part): Point => [own[0] + (b[0] - a[0]) * part, own[1] + (b[1] - a[1]) * part]);
+    const spot = [...along, [own[0], own[1] + lineHeight] as Point, [own[0], own[1] - lineHeight] as Point].find(([x, y]) => y > 15 && y < camera.height - 15 && !over(text, [x, y]).length);
+    // A warning is never left out.
+    if (spot || way.narrow) placed.push({ way, text, spot: spot ?? own });
+  }
+  return placed;
 }
 
 /** The line of sight through a point of the canvas. */

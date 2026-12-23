@@ -3,10 +3,11 @@ import { catalog, kinds } from "@/room/catalog";
 import type { Point } from "@/room/geometry";
 import { piece, type Plan, planOf, rectOf, sides } from "@/room/plan";
 import { sample, sampleNames } from "@/room/samples";
+import { walk } from "@/room/walk";
 import { insideCamera, onLevel, orbitCamera, project, sectionCamera, startOrbit } from "./camera";
 import { partsOf } from "./furniture";
 import { cross, dot, invert, multiply, sub, transform, type Vec } from "./mat";
-import { alongAt, labelSpot, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
+import { alongAt, labelSpot, labelSpots, outlineOf, outlineOfOpening, pick, pickOpening } from "./outline";
 import { build, type Mesh, rgb, stride, surface } from "./shapes";
 import { buildCeiling, buildShell } from "./shell";
 import { edgesOf, solidity } from "./veil";
@@ -189,6 +190,35 @@ describe("the width of a way", () => {
     const low = area.map(([x, y]) => project(camera, [x, y, 3])[1]).sort((a, b) => b - a);
     expect(spot?.[1]).toBeGreaterThan((low[0] + low[1]) / 2 + 12);
     expect(Math.abs((spot?.[0] ?? 0) - mx)).toBeLessThan(40);
+  });
+
+  it("covers no other width, and the narrowest one keeps its place", () => {
+    const shown = sampleNames.flatMap((name) =>
+      [[1066, 510], [1011, 367], [390, 335]].map(([width, height]) => {
+        const plan = planOf(sample(name));
+        const camera = orbitCamera(plan, startOrbit(plan), width, height, 0.01);
+        const ways = walk(plan).passages.map((one) => ({ way: one, text: `${Math.round(one.width)} cm` }));
+        const labels = labelSpots(ways, camera);
+        if (ways.length) expect(labels[0].spot).toEqual(labelSpot(ways[0].way, camera));
+        // The signs were measured in the browser: 27 pixels high, 61 wide with two digits and 71 with three.
+        const wide = (text: string) => (text.length > 5 ? 71 : 61);
+        labels.forEach((a, i) => {
+          for (const b of labels.slice(i + 1)) expect(Math.abs(a.spot[0] - b.spot[0]) >= (wide(a.text) + wide(b.text)) / 2 || Math.abs(a.spot[1] - b.spot[1]) >= 27, `${name}, ${width}: ${a.text} and ${b.text}`).toBe(true);
+        });
+        return [name, width, new Set(labels.map((one) => one.text)).size, new Set(ways.map((one) => one.text)).size];
+      }),
+    );
+    // Of the seven widths in the lounge one is left out at most, and of the five different ones in the kitchen none on a large screen.
+    expect(shown.filter(([name]) => name === "Lounge").every(([, , count, all]) => all === 7 && Number(count) >= 6)).toBe(true);
+    expect(shown).toContainEqual(["Kitchen", 1066, 5, 5]);
+  });
+
+  it("is never left out when it is a warning", () => {
+    const narrow = [44, 40, 42, 41, 43, 45].map((width) => ({ way: { ...way, narrow: true, width }, text: `${width} cm` }));
+    const labels = labelSpots(narrow, camera);
+    expect(labels.map((one) => one.way.width)).toEqual([40, 41, 42, 43, 44, 45]);
+    // The first three have places of their own.
+    expect(new Set(labels.slice(0, 3).map((one) => one.spot[1])).size).toBe(3);
   });
 
   it("is left out when the way is out of the picture", () => {

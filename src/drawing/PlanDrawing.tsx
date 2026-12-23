@@ -8,7 +8,7 @@ import type { Point } from "@/room/geometry";
 import { isWay, onWall } from "@/room/openings";
 import { footprint, type Item, type Opening, type Plan, rectOf, wallDepth } from "@/room/plan";
 import type { Patch } from "@/room/sun";
-import { clearWidth, type Passage } from "@/room/walk";
+import type { Passage } from "@/room/walk";
 import { useLocale } from "@/use-locale";
 import { type Around, around, type Measures } from "./around";
 import { Dimension } from "./Dimension";
@@ -18,7 +18,7 @@ import { isNamed, nameOf, stacked } from "./names";
 import { Drawing } from "./pieces";
 import { tapeButton, tapeLength } from "./tape";
 import { length, mark, pieceSize, wayMark } from "./units";
-import { openingPaths, outline as path, stepAside, wallPath } from "./walls";
+import { apart, openingPaths, outline as path, stepAside, wallPath } from "./walls";
 import "./plan.css";
 
 const T = wallDepth;
@@ -74,6 +74,8 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
   const [wide, tall] = [plan.w + left + T + space.right.margin * unit, plan.d + top + T + space.bottom.margin * unit];
   const chosen = choice?.type === "item" ? plan.items.find((one) => one.id === choice.id) : undefined;
   const pile = stacked(plan.items);
+  const widths = ways.map(({ from, to, width, narrow }) => ({ from, to, text: wayMark(width), stay: narrow }));
+  const places = apart(widths, unit);
 
   const at = (event: { clientX: number; clientY: number }): Point => {
     const matrix = svg.current?.getScreenCTM();
@@ -193,9 +195,13 @@ export function PlanDrawing({ plan, scale, margin = 0, patches = [], choice = nu
           </g>
         );
       })}
-      {ways.map((one) => (
-        <Dimension key={one.key} from={one.from} to={one.to} text={wayMark(one.width)} unit={unit} className={one.width < clearWidth ? "narrow" : "wide"} />
-      ))}
+      {/* The narrowest way comes last, so that nothing covers it. Where the plan is small, a wide one between others is left out. */}
+      {ways
+        .map((one, index) => {
+          const place = places[index];
+          return place && <Dimension key={one.key} from={one.from} to={one.to} text={widths[index].text} {...place} unit={unit} className={one.narrow ? "narrow" : "wide"} />;
+        })
+        .reverse()}
       {measures !== "none" && (
         <g {...silent}>
           {measures === "all" ? <Whole plan={plan} x={-T - space.left.line * unit} y={-T - space.top.line * unit} unit={unit} /> : !chosen && <Whole plan={plan} {...beyond(plan, space, unit)} unit={unit} />}

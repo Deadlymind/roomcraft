@@ -270,6 +270,27 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
+/* The contrast themes of a system take every background away. A slider keeps its line and its handle. */
+@media (forced-colors: active) {
+  input[type="range"] {
+    forced-color-adjust: none;
+    background-image: linear-gradient(CanvasText, CanvasText);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    border-color: CanvasText;
+    background: Highlight;
+  }
+  input[type="range"]::-moz-range-thumb {
+    border-color: CanvasText;
+    background: Highlight;
+  }
+  input[type="range"]:focus-visible::-webkit-slider-thumb {
+    outline-color: CanvasText;
+  }
+  input[type="range"]:focus-visible::-moz-range-thumb {
+    outline-color: CanvasText;
+  }
+}
 
 /* The frame of every page */
 .skip {

@@ -1,6 +1,6 @@
 // The walls, doors and windows of a plan and its dimension lines as paths, in centimetres.
 // The drawing on the screen, the picture and the PDF all use these.
-import type { Point } from "@/room/geometry";
+import { meets, type Point, type Rect } from "@/room/geometry";
 import { isGlass, leavesOf, leavesSwing, lengthOf, onWall } from "@/room/openings";
 import { type Opening, type Shell, sides, wallDepth as T } from "@/room/plan";
 
@@ -88,4 +88,36 @@ export function measure(from: Point, to: Point, text: string, unit: number, away
   const down = away > 0 ? -lift : lift + 9 * unit;
   const angle = (turn * Math.PI) / 180;
   return { d: `M${from[0]} ${from[1]}L${to[0]} ${to[1]}${slash(from)}${slash(to)}`, x: (from[0] + to[0]) / 2 - Math.sin(angle) * down, y: (from[1] + to[1]) / 2 + Math.cos(angle) * down, turn, size: 13 * unit };
+}
+
+/**
+ * Where the numbers of ways stand that lie close together, from the narrowest way to the widest. The first of two keeps its
+ * place, the other goes to the far side of its line or along it. Null when there is no room for it, unless it has to `stay`.
+ * `away` and `aside` are those of a dimension line.
+ */
+export function apart(lines: readonly { from: Point; to: Point; text: string; stay?: boolean }[], unit: number): ({ away: 1 | -1; aside: Point } | null)[] {
+  const taken: Rect[] = [];
+  return lines.map(({ from, to, text, stay }) => {
+    let first: Rect | null = null;
+    for (const part of [0, 0.2, -0.2, 0.33, -0.33])
+      for (const away of [1, -1] as const) {
+        const number = measure(from, to, text, unit, away);
+        if (!number) return null;
+        const aside: Point = [(to[0] - from[0]) * part, (to[1] - from[1]) * part];
+        // The box around the digits, which stand on a line that is turned
+        const angle = (number.turn * Math.PI) / 180;
+        const [sin, cos] = [Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))];
+        const [long, high] = [widthOf(text, unit) - 3 * unit, number.size * 0.8];
+        const [w, d] = [cos * long + sin * high, sin * long + cos * high];
+        const rise = number.size * 0.36;
+        const box = { x: number.x + aside[0] + Math.sin(angle) * rise - w / 2, y: number.y + aside[1] - Math.cos(angle) * rise - d / 2, w, d };
+        first ??= box;
+        if (taken.some((one) => meets(one, box))) continue;
+        taken.push(box);
+        return { away, aside };
+      }
+    if (!stay || !first) return null;
+    taken.push(first);
+    return { away: 1, aside: [0, 0] };
+  });
 }
