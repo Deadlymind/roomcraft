@@ -21,6 +21,8 @@ let polish: ReturnType<typeof setTimeout> | undefined;
 let later: ReturnType<typeof setTimeout> | undefined;
 /** Below 1 on slow devices while something moves. A still picture is always sharp. */
 let quality = 1;
+/** Whether everything else that waits, such as clicks and words, gets its turn before the next picture: at the start, and after a picture that took long. */
+let yields = true;
 
 /** Whether this device paints a moving picture smoothly, as far as that has been seen yet. */
 export const keepsUp = (): boolean => quality > 0.6;
@@ -43,6 +45,7 @@ function paint(brush: Painter | null, canvas: HTMLCanvasElement, picture: Pictur
     return;
   }
   lastPaint.set(canvas, performance.now());
+  yields = performance.now() - now > 100;
   if (moving && quality < 1) {
     rough.set(canvas, picture);
     sharpen();
@@ -95,7 +98,15 @@ async function flush(): Promise<void> {
 }
 
 function ask(): void {
-  if (!frame) frame = requestAnimationFrame(() => void flush());
+  if (frame) return;
+  const next = () => {
+    frame = requestAnimationFrame(() => void flush());
+  };
+  // Safari cannot say when it has a moment.
+  if (yields && "requestIdleCallback" in window) {
+    frame = -1;
+    requestIdleCallback(next, { timeout: 500 });
+  } else next();
 }
 
 export type Size = { width: number; height: number; /** Its padding, where the style sheet keeps room for controls that lie over the picture. */ free: Free };

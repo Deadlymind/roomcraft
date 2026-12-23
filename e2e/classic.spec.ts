@@ -155,6 +155,14 @@ test("a shared room opens in the new design, also from the classic one", async (
   await shows(beside, "classic");
   await beside.waitForTimeout(400);
   await shows(beside, "classic");
+
+  // Pasted where the classic editor is open already, only the part after # changes, and no page is loaded.
+  await beside.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(link).hash);
+  await shows(beside, "new");
+  await expect(beside.getByRole("textbox", { name: "Name of the room" })).toHaveValue("Attic with a view");
+  await expect(inRoom(beside, "Armchair, 101 × 86 cm")).toHaveCount(1);
   await friend.close();
   expect(faults).toEqual([]);
 });
