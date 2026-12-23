@@ -99,10 +99,10 @@ export function classicKept(): Kept[] {
 /** Removes every room from this browser, that of the classic design as well. What it returns puts them back. */
 export async function clearRooms(): Promise<() => Promise<void>> {
   const names = [draftKey, otherTab, key];
-  const before = await Promise.all(names.map(async (name) => [name, await readKey(name)] as const));
   const classic = classicText();
-  await removeKeys(names);
   if (classic !== null) window.sessionStorage.removeItem(classicDraft);
+  // Both are asked for at once and answered in this order. Whoever leaves the page at this moment has cleared it all the same.
+  const [before] = await Promise.all([Promise.all(names.map(async (name) => [name, await readKey(name)] as const)), removeKeys(names)]);
   return async () => {
     if (classic !== null) window.sessionStorage.setItem(classicDraft, classic);
     await writeKeys(before.filter(([, value]) => value !== undefined));

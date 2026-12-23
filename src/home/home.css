@@ -44,6 +44,10 @@
     hyphens: manual;
   }
 }
+/* In "Ontwerp een kamer / en volg de zon" the p stands above the d. English has no such pair, so its lines are closer. */
+html:not([lang="en"]) .hero .hero-words h1 {
+  line-height: 1.07;
+}
 /* Letters with marks above and below need more height than Latin ones, but less than the lines of a text. */
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .hero .hero-words.hero-words h1 {
   line-height: 1.25;
